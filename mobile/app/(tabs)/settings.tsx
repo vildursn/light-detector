@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, Switch } from 'react-native';
 import { useSettings } from '../../src/hooks/useSettings';
+import { useLayout } from '../../src/hooks/useLayout';
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -35,15 +36,20 @@ function SwitchRow({
 
 export default function SettingsScreen() {
   const [config, update] = useSettings();
+  const { isTablet, isLandscape } = useLayout();
 
-  return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.heading}>Settings</Text>
+  const headerPaddingTop = isLandscape && !isTablet ? 16 : 60;
 
+  const cameraSection = (
+    <>
       <Text style={styles.section}>Camera</Text>
       <Row label="Field of view" value={`${config.cameraFov}°`} />
       <Row label="Heading offset" value={`${config.headingOffset}°`} />
+    </>
+  );
 
+  const detectionSection = (
+    <>
       <Text style={styles.section}>Detection</Text>
       <SwitchRow
         label="Adaptive threshold"
@@ -54,16 +60,64 @@ export default function SettingsScreen() {
       <Row label="Adaptive margin" value={String(config.adaptiveMargin)} />
       <Row label="Min threshold" value={String(config.minThreshold)} />
       <Row label="Max threshold" value={String(config.maxThreshold)} />
+    </>
+  );
 
+  const alertsSection = (
+    <>
       <Text style={styles.section}>Alerts</Text>
       <Row label="Confirm after" value={`${config.confirmAfterSeconds}s`} />
       <Row label="Light gone after" value={`${config.lightGoneAfterSeconds}s`} />
       <Row label="Alert cooldown" value={`${config.alertCooldownSeconds}s`} />
       <Row label="Bearing tolerance" value={`${config.bearingTolerance}°`} />
+    </>
+  );
 
-      <Text style={styles.note}>
-        Tap values to edit coming soon. Defaults match the Raspberry Pi configuration.
-      </Text>
+  const note = (
+    <Text style={styles.note}>
+      Tap values to edit coming soon. Defaults match the Raspberry Pi configuration.
+    </Text>
+  );
+
+  if (isTablet && isLandscape) {
+    return (
+      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        <Text style={[styles.heading, { paddingTop: headerPaddingTop }]}>Settings</Text>
+        <View style={styles.columns}>
+          <View style={styles.column}>
+            {cameraSection}
+            {detectionSection}
+          </View>
+          <View style={[styles.column, styles.columnRight]}>
+            {alertsSection}
+            {note}
+          </View>
+        </View>
+      </ScrollView>
+    );
+  }
+
+  if (isTablet) {
+    return (
+      <ScrollView style={styles.container} contentContainerStyle={[styles.content, styles.tabletPortraitContent]}>
+        <View style={styles.tabletPortraitInner}>
+          <Text style={styles.heading}>Settings</Text>
+          {cameraSection}
+          {detectionSection}
+          {alertsSection}
+          {note}
+        </View>
+      </ScrollView>
+    );
+  }
+
+  return (
+    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <Text style={[styles.heading, { paddingTop: headerPaddingTop }]}>Settings</Text>
+      {cameraSection}
+      {detectionSection}
+      {alertsSection}
+      {note}
     </ScrollView>
   );
 }
@@ -76,7 +130,6 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
     paddingHorizontal: 16,
-    paddingTop: 60,
     paddingBottom: 20,
   },
   section: {
@@ -106,5 +159,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 24,
     lineHeight: 20,
+  },
+  columns: {
+    flexDirection: 'row',
+  },
+  column: {
+    flex: 1,
+  },
+  columnRight: {
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderLeftColor: '#222',
+  },
+  tabletPortraitContent: {
+    alignItems: 'center',
+  },
+  tabletPortraitInner: {
+    width: '100%',
+    maxWidth: 600,
   },
 });

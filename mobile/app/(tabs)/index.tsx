@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import {
   useCameraDevice,
   useCameraPermission,
@@ -15,10 +15,31 @@ import { DetectionOverlay } from '../../src/components/DetectionOverlay';
 import { insertDetection } from '../../src/storage/db';
 import { processDetections } from '../../src/alerts/alarm';
 import { useSettings } from '../../src/hooks/useSettings';
+import { useLayout } from '../../src/hooks/useLayout';
 import type { Detection } from '../../src/analysis/types';
 
 const FRAME_WIDTH = 320;
 const FRAME_HEIGHT = 240;
+const TAB_BAR_H = 49;
+
+const LIGHT_COLORS: Record<string, string> = {
+  red: '#ff3b30',
+  green: '#30d158',
+  white: '#e5e5ea',
+};
+
+function DetectionCard({ detection }: { detection: Detection }) {
+  const color = LIGHT_COLORS[detection.color] ?? '#ffcc00';
+  return (
+    <View style={styles.detectionCard}>
+      <View style={styles.detectionCardRow}>
+        <View style={[styles.detectionDot, { backgroundColor: color }]} />
+        <Text style={styles.detectionCardColor}>{detection.color}</Text>
+      </View>
+      <Text style={styles.detectionCardBearing}>{detection.bearing.toFixed(1)}°</Text>
+    </View>
+  );
+}
 
 export default function WatchScreen() {
   useKeepAwake();
@@ -26,7 +47,7 @@ export default function WatchScreen() {
   const { hasPermission, requestPermission } = useCameraPermission();
   const device = useCameraDevice('back');
   const { resize } = useResizePlugin();
-  const { width: viewWidth, height: viewHeight } = useWindowDimensions();
+  const { width: viewWidth, height: viewHeight, isTablet, isLandscape } = useLayout();
   const [config, , configLoaded] = useSettings();
 
   const [detections, setDetections] = useState<Detection[]>([]);
@@ -75,12 +96,81 @@ export default function WatchScreen() {
     );
   }
 
-  const cameraHeight = viewHeight - 49; // tab bar
+  const contentHeight = viewHeight - TAB_BAR_H;
 
+  // Tablet landscape: camera left (60%) + info panel right (40%)
+  if (isTablet && isLandscape) {
+    const camW = Math.floor(viewWidth * 0.6);
+    return (
+      <View style={styles.rowContainer}>
+        <View style={{ width: camW, height: contentHeight }}>
+          <Camera
+            style={StyleSheet.absoluteFill}
+            device={device}
+            isActive
+            frameProcessor={frameProcessor}
+            pixelFormat="yuv"
+          />
+          <DetectionOverlay
+            detections={detections}
+            frameWidth={FRAME_WIDTH}
+            frameHeight={FRAME_HEIGHT}
+            viewWidth={camW}
+            viewHeight={contentHeight}
+          />
+        </View>
+        <View style={styles.infoPanel}>
+          <Text style={styles.infoPanelTitle}>Live Detections</Text>
+          {detections.length === 0 ? (
+            <Text style={styles.infoPanelEmpty}>Scanning…</Text>
+          ) : (
+            detections.map((d, i) => <DetectionCard key={i} detection={d} />)
+          )}
+        </View>
+      </View>
+    );
+  }
+
+  // Tablet portrait: camera top (65%) + info panel bottom (35%)
+  if (isTablet && !isLandscape) {
+    const camH = Math.floor(contentHeight * 0.65);
+    const panelH = contentHeight - camH;
+    return (
+      <View style={styles.container}>
+        <View style={{ width: viewWidth, height: camH }}>
+          <Camera
+            style={StyleSheet.absoluteFill}
+            device={device}
+            isActive
+            frameProcessor={frameProcessor}
+            pixelFormat="yuv"
+          />
+          <DetectionOverlay
+            detections={detections}
+            frameWidth={FRAME_WIDTH}
+            frameHeight={FRAME_HEIGHT}
+            viewWidth={viewWidth}
+            viewHeight={camH}
+          />
+        </View>
+        <View style={[styles.infoPanel, { height: panelH, flexDirection: 'row', flexWrap: 'wrap', gap: 12 }]}>
+          <Text style={[styles.infoPanelTitle, { width: '100%' }]}>Live Detections</Text>
+          {detections.length === 0 ? (
+            <Text style={styles.infoPanelEmpty}>Scanning…</Text>
+          ) : (
+            detections.map((d, i) => <DetectionCard key={i} detection={d} />)
+          )}
+        </View>
+      </View>
+    );
+  }
+
+  // Phone portrait / landscape
+  const bannerBottom = isLandscape ? TAB_BAR_H + 6 : 60;
   return (
     <View style={styles.container}>
       <Camera
-        style={{ width: viewWidth, height: cameraHeight }}
+        style={{ width: viewWidth, height: contentHeight }}
         device={device}
         isActive
         frameProcessor={frameProcessor}
@@ -91,10 +181,10 @@ export default function WatchScreen() {
         frameWidth={FRAME_WIDTH}
         frameHeight={FRAME_HEIGHT}
         viewWidth={viewWidth}
-        viewHeight={cameraHeight}
+        viewHeight={contentHeight}
       />
       {detections.length > 0 && (
-        <View style={styles.banner}>
+        <View style={[styles.banner, { bottom: bannerBottom }]}>
           {detections.map((d, i) => (
             <Text key={i} style={styles.bannerText}>
               {d.color.toUpperCase()} — {d.bearing.toFixed(1)}°
@@ -108,12 +198,12 @@ export default function WatchScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#000' },
+  rowContainer: { flex: 1, flexDirection: 'row', backgroundColor: '#000' },
   center: { flex: 1, backgroundColor: '#000', alignItems: 'center', justifyContent: 'center', gap: 12 },
   text: { color: '#fff', fontSize: 16 },
   link: { color: '#30d158' },
   banner: {
     position: 'absolute',
-    bottom: 60,
     left: 0,
     right: 0,
     alignItems: 'center',
@@ -127,5 +217,49 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 6,
+  },
+  infoPanel: {
+    flex: 1,
+    backgroundColor: '#0a0a0a',
+    padding: 20,
+    gap: 12,
+  },
+  infoPanelTitle: {
+    color: '#555',
+    fontSize: 11,
+    fontWeight: '600',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+  },
+  infoPanelEmpty: {
+    color: '#444',
+    fontSize: 15,
+    fontStyle: 'italic',
+  },
+  detectionCard: {
+    backgroundColor: '#111',
+    borderRadius: 10,
+    padding: 14,
+    gap: 6,
+  },
+  detectionCardRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  detectionDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  detectionCardColor: {
+    color: '#fff',
+    fontSize: 20,
+    fontWeight: '700',
+    textTransform: 'capitalize',
+  },
+  detectionCardBearing: {
+    color: '#888',
+    fontSize: 15,
   },
 });

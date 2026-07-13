@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { queryRecent, clearAll, type DetectionRow } from '../../src/storage/db';
+import { useLayout } from '../../src/hooks/useLayout';
 
 const COLOR_DOT: Record<string, string> = {
   red: '#ff3b30',
@@ -24,6 +25,7 @@ function formatTime(ts: number): string {
 export default function LogScreen() {
   const [rows, setRows] = useState<DetectionRow[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const { isTablet, isLandscape } = useLayout();
 
   const load = useCallback(async () => {
     const data = await queryRecent(200);
@@ -56,9 +58,12 @@ export default function LogScreen() {
     ]);
   }, []);
 
+  const numColumns = isTablet && isLandscape ? 2 : 1;
+  const headerPaddingTop = isLandscape && !isTablet ? 16 : 60;
+
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: headerPaddingTop }]}>
         <Text style={styles.title}>Detection Log</Text>
         {rows.length > 0 && (
           <TouchableOpacity onPress={onClear}>
@@ -67,14 +72,16 @@ export default function LogScreen() {
         )}
       </View>
       <FlatList
+        key={String(numColumns)}
         data={rows}
+        numColumns={numColumns}
         keyExtractor={r => String(r.id)}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#555" />}
         ListEmptyComponent={
           <Text style={styles.empty}>No detections yet. Start watching to log lights.</Text>
         }
         renderItem={({ item }) => (
-          <View style={styles.row}>
+          <View style={[styles.row, numColumns === 2 && styles.rowHalf]}>
             <View style={[styles.dot, { backgroundColor: COLOR_DOT[item.color] ?? '#888' }]} />
             <View style={styles.rowBody}>
               <Text style={styles.rowColor}>{item.color}</Text>
@@ -95,7 +102,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingTop: 60,
     paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#222',
@@ -111,6 +117,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: '#1a1a1a',
     gap: 12,
+  },
+  rowHalf: {
+    flex: 1,
   },
   dot: { width: 10, height: 10, borderRadius: 5 },
   rowBody: { flex: 1, flexDirection: 'row', gap: 8 },
