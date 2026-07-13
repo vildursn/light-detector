@@ -39,6 +39,30 @@ Open `http://localhost:8000` in a browser. On the same local network, replace `l
 python3 main.py --web --port 9000
 ```
 
+## Android app
+
+A standalone Android app is available — no server needed, detection runs fully on-device.
+
+**Install:**
+
+1. Go to the [latest release](../../releases/latest) and download `light-detector.apk`
+2. Open the file on your Android phone or tablet
+3. If prompted, allow *Install from unknown sources* (one-time)
+4. Tap **Install**
+
+The app works on phones and tablets in any orientation.
+
+**Build from source** (requires a free [Expo](https://expo.dev) account):
+
+```bash
+cd mobile
+npm install -g eas-cli
+eas login
+eas build --platform android --profile preview
+```
+
+EAS builds in the cloud — no Android Studio needed. When the build finishes, download the `.apk` from the link it prints and attach it to a GitHub release.
+
 ## Phone camera
 
 The web UI has a **Camera** button that lets any device with a browser use its own camera as the video source — frames are sent to the server for analysis and detections are overlaid live.

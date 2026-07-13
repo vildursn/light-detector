@@ -3,7 +3,7 @@
     "name": "Light Detector",
     "slug": "light-detector",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "scheme": "lightdetector",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
@@ -17,7 +17,10 @@
     },
     "android": {
       "package": "com.vildursn.lightdetector",
-      "permissions": ["android.permission.CAMERA", "android.permission.RECORD_AUDIO"]
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "plugins": [
       "expo-router",
@@ -27,7 +30,8 @@
         {
           "cameraPermissionText": "Camera is used to detect navigation lights from other vessels."
         }
-      ]
+      ],
+      "expo-asset"
     ]
   }
 }
