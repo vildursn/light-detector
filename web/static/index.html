@@ -60,6 +60,37 @@
   .col-unknown { color: #4a5070; }
   .brg { color: #8090b0; }
   .conf { color: #3a4a6a; font-size: .7rem; }
+
+  /* ── Responsive ─────────────────────────────────────────────── */
+
+  /* Portrait phones: stack feed above sidebar */
+  @media (max-width: 540px) and (orientation: portrait) {
+    header { padding: 6px 8px; }
+    header h1 { font-size: .75rem; }
+    #controls { gap: 6px; }
+    main { flex-direction: column; padding: 6px; gap: 6px; }
+    #feed-wrap { flex: 1 1 auto; }
+    #sidebar { flex: 0 0 170px; max-width: none; min-width: 0; }
+    .row { grid-template-columns: 52px 44px 50px auto; font-size: .68rem; padding: 3px 2px; }
+  }
+
+  /* Landscape phones: keep side-by-side, compact header + narrow sidebar */
+  @media (max-height: 500px) {
+    header { padding: 4px 10px; }
+    main { padding: 4px; gap: 6px; }
+    #sidebar { min-width: 140px; max-width: 200px; }
+    .row { font-size: .68rem; padding: 3px 2px; }
+  }
+
+  /* Tablet portrait: tighten sidebar slightly */
+  @media (min-width: 541px) and (max-width: 900px) and (orientation: portrait) {
+    #sidebar { min-width: 180px; max-width: 260px; }
+  }
+
+  /* Tablet landscape / large desktop: give sidebar more breathing room */
+  @media (min-width: 1200px) {
+    #sidebar { max-width: 420px; }
+  }
 </style>
 </head>
 <body>
