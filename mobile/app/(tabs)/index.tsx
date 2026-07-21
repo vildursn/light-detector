@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Platform } from 'react-native';
 import {
   useCameraDevice,
   useCameraPermission,
@@ -8,7 +8,7 @@ import {
 } from 'react-native-vision-camera';
 import { useResizePlugin } from 'vision-camera-resize-plugin';
 import { useKeepAwake } from 'expo-keep-awake';
-import { runOnJS } from 'react-native-reanimated';
+import { Worklets } from 'react-native-worklets-core';
 
 import { detectLights } from '../../src/analysis/colorDetector';
 import { DetectionOverlay } from '../../src/components/DetectionOverlay';
@@ -21,6 +21,10 @@ import type { Detection } from '../../src/analysis/types';
 const FRAME_WIDTH = 320;
 const FRAME_HEIGHT = 240;
 const TAB_BAR_H = 49;
+
+const IS_EMULATOR =
+  Platform.OS === 'android' &&
+  (Platform.constants as { Model?: string }).Model?.toLowerCase().includes('sdk_gphone');
 
 const LIGHT_COLORS: Record<string, string> = {
   red: '#ff3b30',
@@ -72,7 +76,7 @@ export default function WatchScreen() {
         dataType: 'uint8',
       });
       const dets = detectLights(resized, FRAME_WIDTH, FRAME_HEIGHT, configRef.current);
-      runOnJS(onDetections)(dets);
+      Worklets.runOnJS(onDetections)(dets);
     },
     [onDetections],
   );
@@ -88,10 +92,48 @@ export default function WatchScreen() {
     );
   }
 
-  if (!device || !configLoaded) {
+  if (!configLoaded) {
     return (
       <View style={styles.center}>
         <Text style={styles.text}>Initialising…</Text>
+      </View>
+    );
+  }
+
+  if (IS_EMULATOR) {
+    const mockDetections: Detection[] = [
+      { bearing: -12.3, color: 'red', confidence: 0.91, bbox: { x: 60, y: 80, w: 18, h: 18 } },
+      { bearing: 8.7, color: 'green', confidence: 0.85, bbox: { x: 180, y: 100, w: 14, h: 14 } },
+      { bearing: 24.1, color: 'white', confidence: 0.78, bbox: { x: 260, y: 60, w: 12, h: 12 } },
+    ];
+    const contentHeight = viewHeight - TAB_BAR_H;
+    return (
+      <View style={styles.container}>
+        <View style={{ width: viewWidth, height: contentHeight, backgroundColor: '#0a1a0a', alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: '#1a3a1a', fontSize: 13 }}>[ camera preview ]</Text>
+          <DetectionOverlay
+            detections={mockDetections}
+            frameWidth={FRAME_WIDTH}
+            frameHeight={FRAME_HEIGHT}
+            viewWidth={viewWidth}
+            viewHeight={contentHeight}
+          />
+        </View>
+        <View style={[styles.banner, { bottom: 60 }]}>
+          {mockDetections.map((d, i) => (
+            <Text key={i} style={styles.bannerText}>
+              {d.color.toUpperCase()} — {d.bearing.toFixed(1)}°
+            </Text>
+          ))}
+        </View>
+      </View>
+    );
+  }
+
+  if (!device) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.text}>No camera found</Text>
       </View>
     );
   }

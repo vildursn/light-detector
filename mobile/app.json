@@ -6,7 +6,7 @@
     "orientation": "default",
     "scheme": "lightdetector",
     "userInterfaceStyle": "dark",
-    "newArchEnabled": true,
+    "newArchEnabled": false,
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.vildursn.lightdetector",
@@ -19,7 +19,8 @@
       "package": "com.vildursn.lightdetector",
       "permissions": [
         "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
       ]
     },
     "plugins": [
@@ -31,7 +32,24 @@
           "cameraPermissionText": "Camera is used to detect navigation lights from other vessels."
         }
       ],
-      "expo-asset"
-    ]
+      "expo-asset",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "kotlinVersion": "1.9.25"
+          }
+        }
+      ]
+    ],
+    "extra": {
+      "router": {
+        "origin": false
+      },
+      "eas": {
+        "projectId": "fe5d9e65-86b8-4c1f-baef-4bd565f1b96d"
+      }
+    },
+    "owner": "vildemort"
   }
 }
