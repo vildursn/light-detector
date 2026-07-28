@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { View, Text, StyleSheet, Platform } from 'react-native';
 import {
   useCameraDevice,
@@ -8,7 +8,7 @@ import {
 } from 'react-native-vision-camera';
 import { useResizePlugin } from 'vision-camera-resize-plugin';
 import { useKeepAwake } from 'expo-keep-awake';
-import { Worklets } from 'react-native-worklets-core';
+import { useRunOnJS } from 'react-native-worklets-core';
 
 import { detectLights } from '../../src/analysis/colorDetector';
 import { DetectionOverlay } from '../../src/components/DetectionOverlay';
@@ -24,7 +24,9 @@ const TAB_BAR_H = 49;
 
 const IS_EMULATOR =
   Platform.OS === 'android' &&
-  (Platform.constants as { Model?: string }).Model?.toLowerCase().includes('sdk_gphone');
+  ((Platform.constants as { Model?: string }).Model?.toLowerCase().includes('sdk_gphone') ||
+    (Platform.constants as { Fingerprint?: string }).Fingerprint?.toLowerCase().includes('generic') ||
+    (Platform.constants as { Fingerprint?: string }).Fingerprint?.toLowerCase().includes('emulator'));
 
 const LIGHT_COLORS: Record<string, string> = {
   red: '#ff3b30',
@@ -58,14 +60,17 @@ export default function WatchScreen() {
   const configRef = useRef(config);
   configRef.current = config;
 
-  const onDetections = useCallback(async (dets: Detection[]) => {
-    setDetections(dets);
-    const cfg = configRef.current;
-    for (const d of dets) {
-      await insertDetection(d);
-    }
-    await processDetections(dets, cfg);
-  }, []);
+  const handleDetections = useRunOnJS(
+    async (dets: Detection[]) => {
+      setDetections(dets);
+      const cfg = configRef.current;
+      for (const d of dets) {
+        await insertDetection(d);
+      }
+      await processDetections(dets, cfg);
+    },
+    [],
+  );
 
   const frameProcessor = useFrameProcessor(
     frame => {
@@ -76,9 +81,9 @@ export default function WatchScreen() {
         dataType: 'uint8',
       });
       const dets = detectLights(resized, FRAME_WIDTH, FRAME_HEIGHT, configRef.current);
-      Worklets.runOnJS(onDetections)(dets);
+      handleDetections(dets);
     },
-    [onDetections],
+    [handleDetections],
   );
 
   if (!hasPermission) {
