@@ -1,3 +1,4 @@
+import math
 import time
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
@@ -21,6 +22,9 @@ class TrackedLight:
     transitions: List[Transition] = field(default_factory=list)
     flash: str = "unknown"
     flash_period: Optional[float] = None
+    clustered: bool = False  # part of a dense group of tracks; rel_* span its offset from the group centre
+    rel_min: float = math.inf
+    rel_max: float = -math.inf
 
 
 class LightTracker:
@@ -66,8 +70,12 @@ class LightTracker:
         self.gone = [light for light in self._lights if now - light.last_seen >= self._config.light_gone_after_seconds]
         self._lights = [light for light in self._lights if light not in self.gone]
 
+        self._update_clusters()
+
         confirmed = []
         for light in self._lights:
+            if self._suppressed(light):
+                continue
             age = now - light.first_seen
             if not light.alert_sent and age >= self._config.confirm_after_seconds:
                 light.alert_sent = True
@@ -78,6 +86,34 @@ class LightTracker:
                 confirmed.append(light)
 
         return confirmed
+
+    def _update_clusters(self) -> None:
+        cfg = self._config
+        for light in self._lights:
+            light.clustered = False
+        if cfg.cluster_suppression:
+            self._mark_clusters()
+        for light in self._lights:
+            if not light.clustered:
+                light.rel_min, light.rel_max = math.inf, -math.inf
+
+    def _mark_clusters(self) -> None:
+        cfg = self._config
+        group: List[TrackedLight] = []
+        for light in sorted(self._lights, key=lambda x: x.bearing) + [None]:
+            if group and (light is None or light.bearing - group[-1].bearing > cfg.cluster_max_gap):
+                if len(group) >= cfg.cluster_min_lights:
+                    centre = sum(m.bearing for m in group) / len(group)
+                    for m in group:
+                        m.clustered = True
+                        m.rel_min = min(m.rel_min, m.bearing - centre)
+                        m.rel_max = max(m.rel_max, m.bearing - centre)
+                group = []
+            if light is not None:
+                group.append(light)
+
+    def _suppressed(self, light: TrackedLight) -> bool:
+        return light.clustered and light.rel_max - light.rel_min <= self._config.cluster_static_tolerance
 
     def _assign(self, detections: List[Detection]) -> Dict[int, TrackedLight]:
         """Greedy one-to-one matching. A colour clash only matches within track_min_separation (classifier noise)."""

@@ -137,6 +137,10 @@ python main.py test_video.mp4 --config config.example.toml --fov 70 --heading-of
 
 Flags: `--fov`, `--heading-offset`, `--brightness-threshold`, `--min-confidence`, `--bearing-tolerance`, `--confirm-after`, `--gone-after`, `--miss-tolerance`, `--alert-cooldown`. Any other `Config` field can be set in the TOML file; unknown keys are rejected.
 
+### Static light clusters
+
+Tracked lights chained together with gaps of at most `cluster_max_gap` degrees form a group; a group of `cluster_min_lights` or more (shore lights, a marina) raises no alerts as long as every member keeps its position relative to the group centre within `cluster_static_tolerance` degrees. Because positions are relative to the group, camera sway does not matter. A member that moves relative to the group is released and alerts normally. Tradeoffs: a vessel at anchor, or stern-on and moving with the rest of a fleet, inside such a group stays silent, and a dense group that really is moving as one block looks static. Off by default; set `cluster_suppression = true` to enable it (otherwise every light alerts).
+
 ### Flash character
 
 Each tracked light's on/off history is classified IALA E-110 style as `Fl` (dark longer than lit), `Iso` (equal), `Oc` (lit longer than dark) or `F` (continuously lit), and shown in the log and web UI. It needs `flash_min_cycles` (3) complete cycles, otherwise it is `unknown`. Informational only: it never affects alerts. Lights dark for longer than `light_gone_after_seconds` are dropped as tracks, so raise that for slow flashers.

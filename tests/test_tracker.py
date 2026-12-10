@@ -1,3 +1,5 @@
+import math
+
 import pytest
 
 from alerts import tracker as tracker_module
@@ -188,3 +190,61 @@ def test_clashing_colour_beyond_min_separation_is_new_track(tracker, clock):
     tracker.update([det(10, "red")])
     tracker.update([det(10.5, "green")])
     assert len(tracker._lights) == 2
+
+
+def shore(n=12, start=-15.0, step=1.0):
+    return [det(start + i * step, "white") for i in range(n)]
+
+
+def test_static_cluster_raises_no_alerts(clock):
+    tracker = LightTracker(Config(cluster_suppression=True))
+    confirmed = []
+    for _ in range(50):
+        confirmed += tracker.update(shore())
+        clock.now += 0.2
+    assert confirmed == []
+
+
+def test_cluster_suppression_is_off_by_default(tracker, clock):
+    confirmed = []
+    for _ in range(50):
+        confirmed += tracker.update(shore())
+        clock.now += 0.2
+    assert len(confirmed) == 12
+
+
+def test_isolated_light_near_cluster_still_alerts(clock):
+    tracker = LightTracker(Config(cluster_suppression=True))
+    confirmed = []
+    for _ in range(50):
+        confirmed += tracker.update(shore() + [det(-40, "green")])
+        clock.now += 0.2
+    assert [light.color for light in confirmed] == ["green"]
+
+
+def test_small_group_is_not_a_cluster(clock):
+    tracker = LightTracker(Config(cluster_suppression=True))
+    confirmed = []
+    for _ in range(20):
+        confirmed += tracker.update(shore(n=5))
+        clock.now += 0.2
+    assert len(confirmed) == 5
+
+
+def test_cluster_member_that_moves_is_released(clock):
+    tracker = LightTracker(Config(cluster_suppression=True))
+    confirmed = []
+    for i in range(100):
+        confirmed += tracker.update(shore(step=0.5) + [det(-9.0 + 0.05 * i, "white")])
+        clock.now += 0.2
+    assert len(confirmed) == 1
+
+
+def test_camera_sway_does_not_release_cluster(clock):
+    tracker = LightTracker(Config(cluster_suppression=True))
+    confirmed = []
+    for i in range(100):
+        offset = 1.5 * math.sin(i * 0.05)
+        confirmed += tracker.update([det(d.bearing + offset, "white") for d in shore()])
+        clock.now += 0.2
+    assert confirmed == []

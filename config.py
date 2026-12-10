@@ -24,6 +24,13 @@ class Config:
     miss_tolerance_seconds: float = 2.0     # seconds: gaps shorter than this do not restart confirmation
     alert_cooldown_seconds: float = 60.0    # seconds: min time between re-alerts for the same persistent light
 
+    # Static cluster suppression: a dense group of lights that keep their positions relative to each other
+    # (shore lights, a marina) raises no alerts. A vessel at anchor inside such a group is suppressed too.
+    cluster_suppression: bool = False
+    cluster_min_lights: int = 6             # tracked lights chained together to count as a cluster
+    cluster_max_gap: float = 4.0            # degrees: lights closer than this are chained into one group
+    cluster_static_tolerance: float = 1.0   # degrees: a member moving more than this relative to its group is released
+
     # Flash character (IALA E-110 style); informational only, never affects alerts
     flash_min_cycles: int = 3               # complete lit+dark cycles required before classifying
     flash_min_gap_seconds: float = 0.2      # seconds: dark gaps shorter than this are dropouts, not flashes
