@@ -1,13 +1,14 @@
 import argparse
 
-from config import Config
-from camera.video_file import VideoFileAdapter
-from analysis.opencv_analyzer import OpenCVAnalyzer
-from analysis.yolo_analyzer import YOLOAnalyzer
-from analysis.proxy import AnalyzerProxy
+from alerts.audio_alarm import AudioAlarm
 from alerts.logger import Logger
 from alerts.tracker import LightTracker
-from alerts.audio_alarm import AudioAlarm
+from analysis.opencv_analyzer import OpenCVAnalyzer
+from analysis.proxy import AnalyzerProxy
+from analysis.yolo_analyzer import YOLOAnalyzer
+from camera.base import CameraSource
+from camera.video_file import VideoFileAdapter
+from config import Config
 from pipeline import run
 
 
@@ -25,6 +26,7 @@ def main() -> None:
 
     config = Config()
 
+    source: CameraSource
     if args.webcam:
         from camera.webcam import WebcamAdapter
         source = WebcamAdapter()

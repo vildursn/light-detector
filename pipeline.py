@@ -2,9 +2,9 @@ import time
 from threading import Event
 from typing import Callable, Optional
 
-from camera.base import CameraSource
-from analysis.base import Analyzer
 from alerts.logger import Logger
+from analysis.base import Analyzer
+from camera.base import CameraSource
 
 
 def run(

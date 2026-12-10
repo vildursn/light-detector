@@ -8,6 +8,8 @@ Autonomous night watch system for sailboats. Detects navigation lights (red, gre
 pip install -r requirements.txt
 ```
 
+> **Safety:** this is a hobby project and not a replacement for a proper lookout. Never rely on it alone for collision avoidance.
+
 ## Usage
 
 **Terminal only (video file):**
@@ -127,3 +129,12 @@ Edit `config.py`:
 | `confirm_after_seconds` | `2.0` | Seconds a light must be visible before alerting |
 | `alert_cooldown_seconds` | `60.0` | Minimum seconds between re-alerts for the same light |
 | `analyzer` | `"opencv"` | `"opencv"` or `"yolo"` |
+
+## Development
+
+```bash
+pip install -e ".[dev]"      # add ,yolo for the optional YOLO analyzer
+ruff check .
+mypy .
+pytest
+```

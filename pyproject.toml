@@ -1,0 +1,39 @@
+[project]
+name = "light-detector"
+version = "0.1.0"
+description = "Night watch for sailboats: detects red, green and white navigation lights from a camera feed"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+dependencies = [
+    "opencv-python>=4.8",
+    "numpy>=1.24",
+    "fastapi>=0.111",
+    "uvicorn[standard]>=0.29",
+    "sounddevice>=0.4",
+]
+
+[project.optional-dependencies]
+yolo = ["ultralytics>=8.0"]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10", "httpx>=0.27"]
+
+[tool.setuptools]
+py-modules = ["config", "main", "pipeline", "render", "create_test_video"]
+packages = ["alerts", "analysis", "camera", "web"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+extend-exclude = ["mobile"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+exclude = ["mobile/", "tests/"]

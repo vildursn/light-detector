@@ -84,7 +84,7 @@ def draw_light(frame: np.ndarray, cx: int, cy: int, color: tuple, frame_num: int
 
 
 def main() -> None:
-    fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+    fourcc = cv2.VideoWriter.fourcc(*"mp4v")
     out = cv2.VideoWriter("test_video.mp4", fourcc, FPS, (WIDTH, HEIGHT))
 
     total_frames = DURATION * FPS
@@ -106,7 +106,7 @@ def main() -> None:
     print(f"Created test_video.mp4  ({DURATION}s, {FPS}fps, {total_frames} frames)")
     print(f"Glare event: {GLARE['start']/FPS:.1f}s – {GLARE['end']/FPS:.1f}s")
     print("Lights:")
-    for cx, cy, color, start, end, label in LIGHTS:
+    for cx, _cy, _color, start, end, label in LIGHTS:
         bearing = (cx / WIDTH - 0.5) * 90
         print(f"  {label:6s}  bearing={bearing:+.1f}°  {start/FPS:.1f}s – {end/FPS:.1f}s")
 
