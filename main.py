@@ -10,13 +10,25 @@ from analysis.proxy import AnalyzerProxy
 from analysis.yolo_analyzer import YOLOAnalyzer
 from camera.base import CameraSource
 from camera.video_file import VideoFileAdapter
-from config import Config
+from config import load_config
 from pipeline import run
 
 
 def _ack_on_enter(alarm: AudioAlarm) -> None:
     while sys.stdin.readline():
         alarm.acknowledge()
+
+CONFIG_FLAGS = [
+    ("fov", "camera_fov", float),
+    ("heading-offset", "heading_offset", float),
+    ("brightness-threshold", "brightness_threshold", int),
+    ("min-confidence", "min_confidence", float),
+    ("bearing-tolerance", "track_bearing_tolerance", float),
+    ("confirm-after", "confirm_after_seconds", float),
+    ("gone-after", "light_gone_after_seconds", float),
+    ("miss-tolerance", "miss_tolerance_seconds", float),
+    ("alert-cooldown", "alert_cooldown_seconds", float),
+]
 
 
 def main() -> None:
@@ -31,9 +43,15 @@ def main() -> None:
     parser.add_argument("--analyzer", choices=["opencv", "yolo"], default="opencv", help="Starting analyzer")
     parser.add_argument("--ssl-cert", metavar="CERT", help="TLS certificate file (enables HTTPS)")
     parser.add_argument("--ssl-key",  metavar="KEY",  help="TLS private key file")
+    parser.add_argument("--config", metavar="TOML", help="TOML config file (see config.example.toml)")
+    for flag, key, kind in CONFIG_FLAGS:
+        parser.add_argument(f"--{flag}", dest=key, type=kind, help=f"override config {key}")
     args = parser.parse_args()
 
-    config = Config()
+    try:
+        config = load_config(args.config, {key: getattr(args, key) for _, key, _ in CONFIG_FLAGS})
+    except (OSError, ValueError) as e:
+        parser.error(str(e))
 
     source: CameraSource
     if args.webcam:

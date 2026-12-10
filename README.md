@@ -118,7 +118,7 @@ Detections are logged to `detections.db`.
 
 ## Configuration
 
-Edit `config.py`:
+Defaults and units are documented in `config.py`. Override them with a TOML file (`--config path.toml`, see `config.example.toml`) and/or CLI flags; flags win over the file:
 
 | Setting | Default | Description |
 |---|---|---|
@@ -129,6 +129,12 @@ Edit `config.py`:
 | `confirm_after_seconds` | `2.0` | Seconds a light must be visible before alerting |
 | `alert_cooldown_seconds` | `60.0` | Minimum seconds between re-alerts for the same light |
 | `analyzer` | `"opencv"` | `"opencv"` or `"yolo"` |
+
+```bash
+python main.py test_video.mp4 --config config.example.toml --fov 70 --heading-offset 15
+```
+
+Flags: `--fov`, `--heading-offset`, `--brightness-threshold`, `--min-confidence`, `--bearing-tolerance`, `--confirm-after`, `--gone-after`, `--miss-tolerance`, `--alert-cooldown`. Any other `Config` field can be set in the TOML file; unknown keys are rejected.
 
 ## Development
 
