@@ -1,5 +1,7 @@
 import asyncio
+import hmac
 import json
+import os
 import threading
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -8,9 +10,10 @@ from pathlib import Path
 import cv2
 import numpy as np
 import uvicorn
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.requests import Request
 from fastapi.responses import HTMLResponse, JSONResponse
+from starlette.concurrency import run_in_threadpool
 
 from render import annotate
 
@@ -74,6 +77,19 @@ class _ConnectionManager:
 
 _manager = _ConnectionManager()
 
+MAX_BODY_BYTES = 5_000_000
+TOKEN_ENV = "LIGHT_DETECTOR_TOKEN"
+
+
+class _LockedTracker:
+    def __init__(self, tracker):
+        self._tracker = tracker
+        self._lock = threading.Lock()
+
+    def update(self, detections, timestamp=None):
+        with self._lock:
+            return self._tracker.update(detections, timestamp)
+
 
 def _on_frame(image, detections) -> None:
     if _loop is None:
@@ -95,39 +111,40 @@ def _on_alert(light) -> None:
     asyncio.run_coroutine_threadsafe(_manager.broadcast_text(msg), _loop)
 
 
-def run_web(
-    source, proxy, opencv_analyzer, yolo_analyzer, logger, tracker=None, min_confidence: float = 0.0,
-    is_live: bool = False, port: int = 8000, alarm=None,
-    ssl_certfile: str | None = None, ssl_keyfile: str | None = None,
-) -> None:
+def create_app(
+    proxy, opencv_analyzer, yolo_analyzer, logger, tracker=None, min_confidence: float = 0.0,
+    is_live: bool = False, alarm=None, token: str | None = None, max_body_bytes: int = MAX_BODY_BYTES,
+    pipeline_thread=None,
+) -> FastAPI:
     global _is_live
     _is_live = is_live
     _pause_event.set()  # always start playing
-
-    def _on_alert_combined(light):
-        _on_alert(light)
-        if alarm is not None:
-            alarm.alert(light)
-
-    def pipeline_thread():
-        from pipeline import run
-        run(source, proxy, logger,
-            on_frame=_on_frame,
-            on_alert=_on_alert_combined if tracker else None,
-            tracker=tracker,
-            min_confidence=min_confidence,
-            pause_event=None if is_live else _pause_event,
-            step_forward_event=None if is_live else _step_forward_event,
-            step_back_event=None if is_live else _step_back_event)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         global _loop
         _loop = asyncio.get_running_loop()
-        threading.Thread(target=pipeline_thread, daemon=True).start()
+        if pipeline_thread is not None:
+            threading.Thread(target=pipeline_thread, daemon=True).start()
         yield
 
     app = FastAPI(lifespan=lifespan)
+
+    def require_token(request: Request) -> None:
+        if not token:
+            return
+        header = request.headers.get("authorization", "")
+        supplied = header[7:] if header.lower().startswith("bearer ") else ""
+        if not hmac.compare_digest(supplied.encode(), token.encode()):
+            raise HTTPException(status_code=401, detail="unauthorized")
+
+    auth = [Depends(require_token)]
+
+    def ws_authorized(ws: WebSocket) -> bool:
+        if not token:
+            return True
+        supplied = ws.query_params.get("token", "")
+        return hmac.compare_digest(supplied.encode(), token.encode())
 
     @app.get("/")
     def index() -> HTMLResponse:
@@ -142,9 +159,11 @@ def run_web(
             "yolo_available": YOLOAnalyzer.available,
             "paused": not _pause_event.is_set(),
             "is_live": _is_live,
+            "alarm_active": alarm is not None and alarm.active,
+            "auth_required": bool(token),
         })
 
-    @app.post("/api/playback")
+    @app.post("/api/playback", dependencies=auth)
     async def playback(request: Request) -> JSONResponse:
         if _is_live:
             return JSONResponse({"error": "cannot pause a live source"}, status_code=400)
@@ -167,7 +186,7 @@ def run_web(
             _step_back_event.set()
         return JSONResponse({"paused": not _pause_event.is_set()})
 
-    @app.post("/api/analyzer")
+    @app.post("/api/analyzer", dependencies=auth)
     async def set_analyzer(request: Request) -> JSONResponse:
         body = await request.json()
         choice = body.get("type")
@@ -183,6 +202,9 @@ def run_web(
 
     @app.websocket("/ws")
     async def ws_endpoint(ws: WebSocket) -> None:
+        if not ws_authorized(ws):
+            await ws.close(code=1008)
+            return
         await _manager.connect(ws)
         try:
             while True:
@@ -190,13 +212,17 @@ def run_web(
         except WebSocketDisconnect:
             await _manager.disconnect(ws)
 
-    @app.post("/api/analyze")
-    async def analyze_frame(request: Request) -> JSONResponse:
-        body = await request.body()
+    @app.post("/api/alarm/ack", dependencies=auth)
+    async def acknowledge_alarm() -> JSONResponse:
+        if alarm is not None:
+            alarm.acknowledge()
+        return JSONResponse({"alarm_active": False})
+
+    def _analyze(body: bytes) -> tuple[dict, int]:
         arr = np.frombuffer(body, np.uint8)
         image = cv2.imdecode(arr, cv2.IMREAD_COLOR)
         if image is None:
-            return JSONResponse({"error": "invalid image"}, status_code=400)
+            return {"error": "invalid image"}, 400
 
         detections = proxy.analyze(image)
         if min_confidence > 0:
@@ -204,15 +230,14 @@ def run_web(
 
         confirmed_alerts = []
         if tracker is not None:
-            confirmed = tracker.update(detections)
-            for light in confirmed:
+            for light in tracker.update(detections):
                 logger.log_event(light)
                 if alarm is not None:
                     alarm.alert(light)
                 ts = datetime.now().isoformat(timespec="seconds")
                 confirmed_alerts.append({"ts": ts, "bearing": round(light.bearing, 1), "color": light.color})
 
-        return JSONResponse({
+        return {
             "detections": [
                 {
                     "bearing": round(d.bearing, 1),
@@ -223,7 +248,54 @@ def run_web(
                 for d in detections
             ],
             "alerts": confirmed_alerts,
-        })
+        }, 200
 
-    uvicorn.run(app, host="0.0.0.0", port=port, log_level="warning",
+    @app.post("/api/analyze", dependencies=auth)
+    async def analyze_frame(request: Request) -> JSONResponse:
+        declared = request.headers.get("content-length")
+        if declared and declared.isdigit() and int(declared) > max_body_bytes:
+            return JSONResponse({"error": "payload too large"}, status_code=413)
+        chunks = []
+        size = 0
+        async for chunk in request.stream():
+            size += len(chunk)
+            if size > max_body_bytes:
+                return JSONResponse({"error": "payload too large"}, status_code=413)
+            chunks.append(chunk)
+
+        payload, code = await run_in_threadpool(_analyze, b"".join(chunks))
+        return JSONResponse(payload, status_code=code)
+
+    return app
+
+
+def run_web(
+    source, proxy, opencv_analyzer, yolo_analyzer, logger, tracker=None, min_confidence: float = 0.0,
+    is_live: bool = False, port: int = 8000, alarm=None,
+    ssl_certfile: str | None = None, ssl_keyfile: str | None = None,
+    host: str = "127.0.0.1", token: str | None = None,
+) -> None:
+    token = token or os.environ.get(TOKEN_ENV)
+    locked_tracker = _LockedTracker(tracker) if tracker is not None else None
+
+    def _on_alert_combined(light):
+        _on_alert(light)
+        if alarm is not None:
+            alarm.alert(light)
+
+    def pipeline_thread():
+        from pipeline import run
+        run(source, proxy, logger,
+            on_frame=_on_frame,
+            on_alert=_on_alert_combined if tracker else None,
+            tracker=locked_tracker,
+            min_confidence=min_confidence,
+            pause_event=None if is_live else _pause_event,
+            step_forward_event=None if is_live else _step_forward_event,
+            step_back_event=None if is_live else _step_back_event)
+
+    app = create_app(proxy, opencv_analyzer, yolo_analyzer, logger, tracker=locked_tracker,
+                     min_confidence=min_confidence, is_live=is_live, alarm=alarm, token=token,
+                     pipeline_thread=pipeline_thread)
+    uvicorn.run(app, host=host, port=port, log_level="warning",
                 ssl_certfile=ssl_certfile, ssl_keyfile=ssl_keyfile)
