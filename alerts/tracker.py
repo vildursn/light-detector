@@ -2,7 +2,10 @@ import time
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
+from alerts.flash import Transition, classify_flash
 from analysis.base import Detection
+
+_MAX_TRANSITIONS = 40
 
 
 @dataclass(eq=False)
@@ -14,6 +17,9 @@ class TrackedLight:
     alert_sent: bool = False
     last_alert: float = 0.0
     votes: Dict[str, int] = field(default_factory=dict)
+    transitions: List[Transition] = field(default_factory=list)
+    flash: str = "unknown"
+    flash_period: Optional[float] = None
 
 
 class LightTracker:
@@ -32,6 +38,7 @@ class LightTracker:
                 if det.color == "unknown":
                     continue
                 match = TrackedLight(color=det.color, bearing=det.bearing, first_seen=now, last_seen=now)
+                match.transitions.append((now, True))
                 self._lights.append(match)
             elif now - match.last_seen > self._config.miss_tolerance_seconds and not match.alert_sent:
                 match.first_seen = now
@@ -41,6 +48,13 @@ class LightTracker:
             if det.color != "unknown":
                 match.votes[det.color] = match.votes.get(det.color, 0) + 1
                 match.color = max(match.votes, key=lambda c: match.votes[c])
+
+        for light in self._lights:
+            lit = light in matched
+            if light.transitions[-1][1] != lit:
+                light.transitions.append((now, lit))
+                del light.transitions[:-_MAX_TRANSITIONS]
+            light.flash, light.flash_period = classify_flash(light.transitions, now, self._config)
 
         self._lights = [
             light for light in self._lights

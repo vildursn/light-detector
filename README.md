@@ -136,6 +136,10 @@ python main.py test_video.mp4 --config config.example.toml --fov 70 --heading-of
 
 Flags: `--fov`, `--heading-offset`, `--brightness-threshold`, `--min-confidence`, `--bearing-tolerance`, `--confirm-after`, `--gone-after`, `--miss-tolerance`, `--alert-cooldown`. Any other `Config` field can be set in the TOML file; unknown keys are rejected.
 
+### Flash character
+
+Each tracked light's on/off history is classified IALA E-110 style as `Fl` (dark longer than lit), `Iso` (equal), `Oc` (lit longer than dark) or `F` (continuously lit), and shown in the log and web UI. It needs `flash_min_cycles` (3) complete cycles, otherwise it is `unknown`. Informational only: it never affects alerts. Lights dark for longer than `light_gone_after_seconds` are dropped as tracks, so raise that for slow flashers.
+
 ## Development
 
 ```bash

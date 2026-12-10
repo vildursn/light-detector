@@ -132,13 +132,13 @@
   const feedWrap = document.getElementById('feed-wrap');
   let prevUrl   = null;
 
-  function addLogRow(ts, color, bearing, confidence) {
+  function addLogRow(ts, color, bearing, confidence, flash) {
     const row = document.createElement('div');
     row.className = 'row';
     const sign = bearing >= 0 ? '+' : '';
     row.innerHTML =
       `<span class="ts">${ts.slice(11)}</span>` +
-      `<span class="col col-${color}">${color}</span>` +
+      `<span class="col col-${color}">${color}${flash && flash !== 'unknown' ? ' ' + flash : ''}</span>` +
       `<span class="brg">${sign}${bearing}°</span>` +
       `<span class="conf">${Math.round(confidence * 100)}%</span>`;
     log.prepend(row);
@@ -156,7 +156,7 @@
     ws.onmessage = ({ data }) => {
       if (typeof data === 'string') {
         const d = JSON.parse(data);
-        addLogRow(d.ts, d.color, d.bearing, d.confidence);
+        addLogRow(d.ts, d.color, d.bearing, d.confidence, d.flash);
       } else if (!cameraActive) {
         const url = URL.createObjectURL(data);
         if (prevUrl) URL.revokeObjectURL(prevUrl);
@@ -319,7 +319,7 @@
         }
 
         for (const alert of data.alerts) {
-          addLogRow(alert.ts, alert.color, alert.bearing, 1.0);
+          addLogRow(alert.ts, alert.color, alert.bearing, 1.0, alert.flash);
         }
 
         if (cameraRunning) setTimeout(captureLoop, 100);

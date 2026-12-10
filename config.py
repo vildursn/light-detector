@@ -23,6 +23,13 @@ class Config:
     miss_tolerance_seconds: float = 2.0     # seconds: gaps shorter than this do not restart confirmation
     alert_cooldown_seconds: float = 60.0    # seconds: min time between re-alerts for the same persistent light
 
+    # Flash character (IALA E-110 style); informational only, never affects alerts
+    flash_min_cycles: int = 3               # complete lit+dark cycles required before classifying
+    flash_min_gap_seconds: float = 0.2      # seconds: dark gaps shorter than this are dropouts, not flashes
+    flash_fixed_after_seconds: float = 10.0  # seconds continuously lit before calling it fixed
+    flash_iso_tolerance: float = 0.2        # lit/dark ratio within 1 +/- this is Iso
+    flash_max_period_cv: float = 0.25       # period std/mean above this is too irregular to classify
+
     # Adaptive thresholding
     adaptive_threshold: bool = True
     adaptive_margin: int = 80       # required brightness above background median
