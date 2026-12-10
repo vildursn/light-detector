@@ -10,6 +10,7 @@ _MAX_TRANSITIONS = 40
 
 @dataclass(eq=False)
 class TrackedLight:
+    id: int
     color: str
     bearing: float
     first_seen: float
@@ -26,6 +27,8 @@ class LightTracker:
     def __init__(self, config):
         self._config = config
         self._lights: List[TrackedLight] = []
+        self._next_id = 1
+        self.gone: List[TrackedLight] = []
 
     def update(self, detections: List[Detection], timestamp: Optional[float] = None) -> List[TrackedLight]:
         """Update tracker with detections from one frame. Returns newly confirmed lights."""
@@ -37,7 +40,10 @@ class LightTracker:
             if match is None:
                 if det.color == "unknown":
                     continue
-                match = TrackedLight(color=det.color, bearing=det.bearing, first_seen=now, last_seen=now)
+                match = TrackedLight(
+                    id=self._next_id, color=det.color, bearing=det.bearing, first_seen=now, last_seen=now,
+                )
+                self._next_id += 1
                 match.transitions.append((now, True))
                 self._lights.append(match)
             elif now - match.last_seen > self._config.miss_tolerance_seconds and not match.alert_sent:
@@ -56,10 +62,8 @@ class LightTracker:
                 del light.transitions[:-_MAX_TRANSITIONS]
             light.flash, light.flash_period = classify_flash(light.transitions, now, self._config)
 
-        self._lights = [
-            light for light in self._lights
-            if now - light.last_seen < self._config.light_gone_after_seconds
-        ]
+        self.gone = [light for light in self._lights if now - light.last_seen >= self._config.light_gone_after_seconds]
+        self._lights = [light for light in self._lights if light not in self.gone]
 
         confirmed = []
         for light in self._lights:

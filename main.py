@@ -1,9 +1,11 @@
 import argparse
+import atexit
 import sys
 import threading
 
 from alerts.audio_alarm import AudioAlarm
 from alerts.logger import Logger
+from alerts.mqtt import MqttPublisher, MqttTracker, create_client
 from alerts.tracker import LightTracker
 from analysis.opencv_analyzer import OpenCVAnalyzer
 from analysis.proxy import AnalyzerProxy
@@ -68,7 +70,11 @@ def main() -> None:
     initial = yolo_analyzer if (args.analyzer == "yolo" and yolo_analyzer) else opencv_analyzer
     proxy = AnalyzerProxy(initial)
 
-    tracker = LightTracker(config)
+    light_tracker = LightTracker(config)
+    tracker: LightTracker | MqttTracker = light_tracker
+    if config.mqtt_enabled:
+        tracker = MqttTracker(light_tracker, MqttPublisher(config, create_client(config)))
+        atexit.register(tracker.close)
     logger = Logger()
     cli_ack = not args.web and sys.stdin.isatty()
     alarm = AudioAlarm(hint="ALARM - press Enter to acknowledge" if cli_ack else None)
