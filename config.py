@@ -1,10 +1,13 @@
-from dataclasses import dataclass
+import tomllib
+from dataclasses import dataclass, fields
+from pathlib import Path
+from typing import Any, Mapping
 
 
 @dataclass
 class Config:
-    camera_fov: float = 90.0        # horizontal field of view in degrees
-    heading_offset: float = 0.0     # degrees: 0 = camera points to bow
+    camera_fov: float = 90.0        # horizontal field of view, degrees
+    heading_offset: float = 0.0     # degrees, positive = clockwise; 0 = camera points to bow
     brightness_threshold: int = 200  # used only when adaptive_threshold is False
     min_blob_area: int = 5
     max_blob_area: int = 5000
@@ -14,11 +17,11 @@ class Config:
     min_confidence: float = 0.10    # detections below this are discarded
 
     # Light tracking / deduplication
-    track_bearing_tolerance: float = 7.0    # degrees — two detections are the same light if within this
-    confirm_after_seconds: float = 2.0      # must be seen this long before triggering an alert
-    light_gone_after_seconds: float = 5.0   # not seen for this long → considered gone
-    miss_tolerance_seconds: float = 2.0     # gaps shorter than this do not restart confirmation
-    alert_cooldown_seconds: float = 60.0    # min time between re-alerts for the same persistent light
+    track_bearing_tolerance: float = 7.0    # degrees: two detections are the same light if within this
+    confirm_after_seconds: float = 2.0      # seconds: must be seen this long before triggering an alert
+    light_gone_after_seconds: float = 5.0   # seconds: not seen for this long → considered gone
+    miss_tolerance_seconds: float = 2.0     # seconds: gaps shorter than this do not restart confirmation
+    alert_cooldown_seconds: float = 60.0    # seconds: min time between re-alerts for the same persistent light
 
     # Adaptive thresholding
     adaptive_threshold: bool = True
@@ -31,3 +34,22 @@ class Config:
     glare_value_min: int = 252      # HSV-V cutoff for blown-out pixels
     glare_min_area: int = 300       # blobs larger than this are glare, not lights
     glare_dilate_px: int = 25       # expand glare mask to suppress halos
+
+
+def load_config(path: str | Path | None = None, overrides: Mapping[str, Any] | None = None) -> Config:
+    values: dict[str, Any] = {}
+    if path is not None:
+        with open(path, "rb") as f:
+            values.update(tomllib.load(f))
+    values.update({k: v for k, v in (overrides or {}).items() if v is not None})
+    types: dict[str, Any] = {f.name: f.type for f in fields(Config)}
+    unknown = sorted(set(values) - set(types))
+    if unknown:
+        raise ValueError(f"unknown config keys: {', '.join(unknown)}")
+    for key, value in values.items():
+        expected = types[key]
+        if expected is float and isinstance(value, int) and not isinstance(value, bool):
+            values[key] = value = float(value)
+        if not isinstance(value, expected) or (expected is int and isinstance(value, bool)):
+            raise ValueError(f"config key {key!r} must be {expected.__name__}, got {value!r}")
+    return Config(**values)

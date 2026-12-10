@@ -1,0 +1,11 @@
+# Keys are Config fields (see config.py for units). Omitted keys use defaults.
+# CLI flags override this file.
+camera_fov = 90.0               # degrees, horizontal
+heading_offset = 0.0            # degrees, positive = clockwise; 0 = camera points to bow
+brightness_threshold = 200      # 0-255, only when adaptive_threshold = false
+min_confidence = 0.10
+track_bearing_tolerance = 7.0   # degrees
+confirm_after_seconds = 2.0
+light_gone_after_seconds = 5.0
+miss_tolerance_seconds = 2.0
+alert_cooldown_seconds = 60.0
