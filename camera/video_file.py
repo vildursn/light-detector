@@ -17,14 +17,17 @@ class VideoFileAdapter:
 
     def frames(self) -> Iterator[Frame]:
         frame_duration = 1.0 / self._fps
+        rewound = False
         while True:
             t0 = time.time()
             ret, image = self._cap.read()
             if not ret:
-                if self._loop:
+                if self._loop and not rewound:
+                    rewound = True
                     self._cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
                     continue
                 break
+            rewound = False
             yield Frame(image=image, timestamp=t0)
             elapsed = time.time() - t0
             spare = frame_duration - elapsed

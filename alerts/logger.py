@@ -1,4 +1,5 @@
 import sqlite3
+import threading
 from datetime import datetime
 
 from analysis.base import Detection
@@ -6,7 +7,9 @@ from analysis.base import Detection
 
 class Logger:
     def __init__(self, db_path: str = "detections.db"):
+        self._lock = threading.Lock()
         self._conn = sqlite3.connect(db_path, check_same_thread=False)
+        self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute("""
             CREATE TABLE IF NOT EXISTS detections (
                 id        INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -20,21 +23,24 @@ class Logger:
 
     def log(self, detection: Detection) -> None:
         ts = datetime.now().isoformat(timespec="seconds")
-        self._conn.execute(
-            "INSERT INTO detections (timestamp, bearing, color, confidence) VALUES (?, ?, ?, ?)",
-            (ts, detection.bearing, detection.color, detection.confidence),
-        )
-        self._conn.commit()
+        with self._lock:
+            self._conn.execute(
+                "INSERT INTO detections (timestamp, bearing, color, confidence) VALUES (?, ?, ?, ?)",
+                (ts, detection.bearing, detection.color, detection.confidence),
+            )
+            self._conn.commit()
         print(f"[{ts}] bearing={detection.bearing:+.1f}°  color={detection.color}  conf={detection.confidence:.2f}")
 
     def log_event(self, light) -> None:
         ts = datetime.now().isoformat(timespec="seconds")
-        self._conn.execute(
-            "INSERT INTO detections (timestamp, bearing, color, confidence) VALUES (?, ?, ?, ?)",
-            (ts, light.bearing, light.color, 1.0),
-        )
-        self._conn.commit()
+        with self._lock:
+            self._conn.execute(
+                "INSERT INTO detections (timestamp, bearing, color, confidence) VALUES (?, ?, ?, ?)",
+                (ts, light.bearing, light.color, 1.0),
+            )
+            self._conn.commit()
         print(f"[{ts}] CONFIRMED  bearing={light.bearing:+.1f}°  color={light.color}")
 
     def close(self) -> None:
-        self._conn.close()
+        with self._lock:
+            self._conn.close()

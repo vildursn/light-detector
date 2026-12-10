@@ -105,6 +105,7 @@
     <button id="btn-cv" onclick="setAnalyzer('opencv')">OpenCV</button>
     <button id="btn-yolo" onclick="setAnalyzer('yolo')">YOLO</button>
   </div>
+  <button id="btn-ack" onclick="ackAlarm()" title="Silence the alarm" style="display:none">Acknowledge</button>
   <button id="btn-camera" onclick="toggleCamera()" title="Use phone/webcam camera">Camera</button>
   </div>
 </header>
@@ -119,6 +120,13 @@
   </div>
 </main>
 <script>
+  const TOKEN = new URLSearchParams(location.search).get('token');
+  if (TOKEN) {
+    const origFetch = window.fetch;
+    window.fetch = (url, opts = {}) =>
+      origFetch(url, {...opts, headers: {...opts.headers, Authorization: 'Bearer ' + TOKEN}});
+  }
+
   const dot     = document.getElementById('dot');
   const log     = document.getElementById('log');
   const feedWrap = document.getElementById('feed-wrap');
@@ -176,6 +184,19 @@
     if (isLive) { btnPP.disabled = true; btnBack.disabled = true; btnForward.disabled = true; }
     setPaused(s.paused);
   });
+
+  const btnAck = document.getElementById('btn-ack');
+  async function pollAlarm() {
+    try {
+      const s = await (await fetch('/api/status')).json();
+      btnAck.style.display = s.alarm_active ? '' : 'none';
+    } catch (_) {}
+  }
+  setInterval(pollAlarm, 1000);
+  async function ackAlarm() {
+    await fetch('/api/alarm/ack', { method: 'POST' });
+    btnAck.style.display = 'none';
+  }
 
   function setPaused(paused) {
     btnPP.textContent = paused ? '▶' : '⏸';
