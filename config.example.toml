@@ -10,6 +10,10 @@ confirm_after_seconds = 2.0
 light_gone_after_seconds = 5.0
 miss_tolerance_seconds = 2.0
 alert_cooldown_seconds = 60.0
+cluster_suppression = false     # true: no alerts for dense groups of lights that stay put (shore lights)
+cluster_min_lights = 6
+cluster_max_gap = 4.0           # degrees
+cluster_static_tolerance = 1.0  # degrees
 
 # MQTT (pip install 'light-detector[mqtt]')
 mqtt_enabled = false
