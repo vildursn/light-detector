@@ -50,3 +50,12 @@ def test_overexposed_core_with_coloured_halo_keeps_halo_colour(analyzer, halo, e
     frame = make_frame(halo, radius=7)
     cv2.circle(frame, (320, 240), 5, WHITE, -1)
     assert [d.color for d in analyzer.analyze(frame)] == [expected]
+
+
+def test_white_light_beside_green_halo_stays_white(analyzer):
+    frame = np.full((480, 640, 3), 20, np.uint8)
+    cv2.circle(frame, (320, 200), 3, WHITE, -1)
+    cv2.circle(frame, (320, 214), 3, WHITE, -1)
+    cv2.circle(frame, (320, 214), 6, (40, 130, 30), 2)
+    colors = {round(d.bbox[1] + d.bbox[3] / 2): d.color for d in analyzer.analyze(frame)}
+    assert colors[200] == "white"
