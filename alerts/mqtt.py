@@ -52,7 +52,7 @@ class MqttPublisher:
 
     def _publish(self, light: TrackedLight, state: str) -> None:
         payload = {"state": state, "id": light.id, "color": light.color, "bearing": round(light.bearing, 1),
-                   "flash": light.flash, "period": light.flash_period}
+                   "flash": light.flash, "period": light.flash_period, "group": light.flash_group}
         self._client.publish(f"{self._prefix}/light/{light.id}", json.dumps(payload), qos=1, retain=True)
 
 
@@ -66,7 +66,7 @@ class MqttTracker:
     def update(self, detections, timestamp: Optional[float] = None) -> List[TrackedLight]:
         now = time.time() if timestamp is None else timestamp
         confirmed = self._tracker.update(detections, timestamp=now)
-        for light in confirmed:
+        for light in confirmed + [light for light in self._tracker.revived if light.alert_sent]:
             self._publisher.confirmed(light)
         for light in self._tracker.gone:
             self._publisher.gone(light, now)
