@@ -17,6 +17,7 @@ class Config:
     track_bearing_tolerance: float = 7.0    # degrees — two detections are the same light if within this
     confirm_after_seconds: float = 2.0      # must be seen this long before triggering an alert
     light_gone_after_seconds: float = 5.0   # not seen for this long → considered gone
+    miss_tolerance_seconds: float = 2.0     # gaps shorter than this do not restart confirmation
     alert_cooldown_seconds: float = 60.0    # min time between re-alerts for the same persistent light
 
     # Adaptive thresholding
