@@ -18,6 +18,7 @@ class Config:
 
     # Light tracking / deduplication
     track_bearing_tolerance: float = 7.0    # degrees: two detections are the same light if within this
+    track_min_separation: float = 0.3       # degrees: a colour-clashing detection closer than this is the same light
     confirm_after_seconds: float = 2.0      # seconds: must be seen this long before triggering an alert
     light_gone_after_seconds: float = 5.0   # seconds: not seen for this long → considered gone
     miss_tolerance_seconds: float = 2.0     # seconds: gaps shorter than this do not restart confirmation

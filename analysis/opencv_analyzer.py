@@ -7,6 +7,8 @@ from analysis.base import Detection
 from analysis.color_classifier import classify_color
 from config import Config
 
+COLOR_RING_PX = 1
+
 
 class OpenCVAnalyzer:
     def __init__(self, config: Config):
@@ -55,14 +57,25 @@ class OpenCVAnalyzer:
             cx = x + w // 2
             bearing = (cx / width - 0.5) * self._config.camera_fov + self._config.heading_offset
 
-            pad = max(w, h)
-            roi = image[max(0, y - pad):y + h + pad, max(0, x - pad):x + w + pad]
+            roi = self._own_pixels(image, contour, (x, y, w, h))
             color = classify_color(roi)
             confidence = min(area / 200.0, 1.0)
 
             detections.append(Detection(bearing=bearing, color=color, confidence=confidence, bbox=(x, y, w, h)))
 
         return detections
+
+    @staticmethod
+    def _own_pixels(image: np.ndarray, contour: np.ndarray, box: tuple) -> np.ndarray:
+        """Blob plus a thin ring; a wider patch would pick up the halo of neighbouring lights."""
+        x, y, w, h = box
+        pad = COLOR_RING_PX
+        y0, x0 = max(0, y - pad), max(0, x - pad)
+        roi = image[y0:y + h + pad, x0:x + w + pad]
+        mask = np.zeros(roi.shape[:2], dtype=np.uint8)
+        cv2.drawContours(mask, [contour - (x0, y0)], -1, 255, cv2.FILLED)
+        ring = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * pad + 1, 2 * pad + 1))
+        return cv2.bitwise_and(roi, roi, mask=cv2.dilate(mask, ring))
 
     def _compute_threshold(self, image: np.ndarray) -> int:
         if not self._config.adaptive_threshold:

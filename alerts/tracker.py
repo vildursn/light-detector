@@ -35,8 +35,9 @@ class LightTracker:
         now = time.time() if timestamp is None else timestamp
 
         matched: List[TrackedLight] = []
-        for det in detections:
-            match = self._find_match(det, matched)
+        assignment = self._assign(detections)
+        for i, det in enumerate(detections):
+            match = assignment.get(i)
             if match is None:
                 if det.color == "unknown":
                     continue
@@ -78,10 +79,22 @@ class LightTracker:
 
         return confirmed
 
-    def _find_match(self, detection: Detection, taken: List[TrackedLight]) -> Optional[TrackedLight]:
-        tol = self._config.track_bearing_tolerance
-        candidates = [
-            light for light in self._lights
-            if light not in taken and abs(light.bearing - detection.bearing) <= tol
-        ]
-        return min(candidates, key=lambda light: abs(light.bearing - detection.bearing), default=None)
+    def _assign(self, detections: List[Detection]) -> Dict[int, TrackedLight]:
+        """Greedy one-to-one matching. A colour clash only matches within track_min_separation (classifier noise)."""
+        tol, min_sep = self._config.track_bearing_tolerance, self._config.track_min_separation
+        pairs = []
+        for i, det in enumerate(detections):
+            for light in self._lights:
+                dist = abs(light.bearing - det.bearing)
+                if dist > tol:
+                    continue
+                same = det.color in ("unknown", light.color)
+                if same or dist <= min_sep:
+                    pairs.append((not same, dist, i, light))
+        assignment: Dict[int, TrackedLight] = {}
+        used = set()
+        for _, _, i, light in sorted(pairs, key=lambda p: p[:3]):
+            if i not in assignment and id(light) not in used:
+                assignment[i] = light
+                used.add(id(light))
+        return assignment

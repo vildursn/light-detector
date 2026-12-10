@@ -126,6 +126,7 @@ Defaults and units are documented in `config.py`. Override them with a TOML file
 | `heading_offset` | `0.0` | Degrees offset from bow (0 = camera points forward) |
 | `brightness_threshold` | `200` | Pixel brightness cutoff (0–255) |
 | `min_confidence` | `0.10` | Discard detections below this confidence |
+| `track_min_separation` | `0.3` | Degrees; a detection of a clashing colour (red/green/white) is only merged into a nearby track within this, otherwise it is a separate light |
 | `confirm_after_seconds` | `2.0` | Seconds a light must be visible before alerting |
 | `alert_cooldown_seconds` | `60.0` | Minimum seconds between re-alerts for the same light |
 | `analyzer` | `"opencv"` | `"opencv"` or `"yolo"` |
