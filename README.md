@@ -140,6 +140,10 @@ Flags: `--fov`, `--heading-offset`, `--brightness-threshold`, `--min-confidence`
 
 Each tracked light's on/off history is classified IALA E-110 style as `Fl` (dark longer than lit), `Iso` (equal), `Oc` (lit longer than dark) or `F` (continuously lit), and shown in the log and web UI. It needs `flash_min_cycles` (3) complete cycles, otherwise it is `unknown`. Informational only: it never affects alerts. Lights dark for longer than `light_gone_after_seconds` are dropped as tracks, so raise that for slow flashers.
 
+### MQTT
+
+`pip install -e ".[mqtt]"`, then set `mqtt_enabled = true` (plus `mqtt_host`, `mqtt_port`, `mqtt_username`, `mqtt_password`, `mqtt_topic_prefix`) in the config file. Off by default. Each confirmed light publishes a retained JSON `{"state": "ON", ...}` to `<prefix>/light/<id>`; once the tracker drops it, `OFF` follows after `mqtt_off_delay_seconds`. Remaining lights are set to `OFF` on exit.
+
 ## Development
 
 ```bash

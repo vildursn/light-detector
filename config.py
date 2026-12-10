@@ -30,6 +30,15 @@ class Config:
     flash_iso_tolerance: float = 0.2        # lit/dark ratio within 1 +/- this is Iso
     flash_max_period_cv: float = 0.25       # period std/mean above this is too irregular to classify
 
+    # MQTT output (needs the `mqtt` extra)
+    mqtt_enabled: bool = False
+    mqtt_host: str = "localhost"
+    mqtt_port: int = 1883
+    mqtt_username: str = ""
+    mqtt_password: str = ""
+    mqtt_topic_prefix: str = "light-detector"
+    mqtt_off_delay_seconds: float = 10.0    # seconds a gone light stays ON before OFF is published
+
     # Adaptive thresholding
     adaptive_threshold: bool = True
     adaptive_margin: int = 80       # required brightness above background median

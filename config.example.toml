@@ -9,3 +9,10 @@ confirm_after_seconds = 2.0
 light_gone_after_seconds = 5.0
 miss_tolerance_seconds = 2.0
 alert_cooldown_seconds = 60.0
+
+# MQTT (pip install 'light-detector[mqtt]')
+mqtt_enabled = false
+mqtt_host = "localhost"
+mqtt_port = 1883
+mqtt_topic_prefix = "light-detector"
+mqtt_off_delay_seconds = 10.0   # seconds a gone light stays ON before OFF
