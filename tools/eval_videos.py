@@ -69,7 +69,7 @@ def score(spec: dict, events: list[dict], gone_after: float) -> dict:
     rows, tp, fn, dups = [], 0, 0, 0
     fp: list[str] = []
     flash_ok = flash_n = 0
-    for exp in spec["expected"]:
+    for exp in sorted(spec["expected"], key=lambda e: e["kind"] == "ignore"):
         ts, los, his = zip(*exp["path"], strict=True)
         t0, t1 = exp["t"][0], exp["t"][1] + gone_after
         inside = [
@@ -84,11 +84,8 @@ def score(spec: dict, events: list[dict], gone_after: float) -> dict:
             rows.append(f"  ignore  {exp['id']:<16} reported {len(inside)}x")
             continue
         good = [e for e in inside if exp["color"] in ("any", e["color"])]
-        for e in inside:
+        for e in good:
             unclaimed.remove(e)
-        for e in inside:
-            if e not in good:
-                fp.append(f"{exp['id']}: wrong colour {e['color']} (want {exp['color']}) t={e['t']:.1f}")
         if good:
             tp += 1
             dups += len(good) - 1
