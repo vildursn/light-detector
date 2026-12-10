@@ -140,6 +140,12 @@ def create_app(
 
     auth = [Depends(require_token)]
 
+    def ws_authorized(ws: WebSocket) -> bool:
+        if not token:
+            return True
+        supplied = ws.query_params.get("token", "")
+        return hmac.compare_digest(supplied.encode(), token.encode())
+
     @app.get("/")
     def index() -> HTMLResponse:
         html = (Path(__file__).parent / "static" / "index.html").read_text()
@@ -196,6 +202,9 @@ def create_app(
 
     @app.websocket("/ws")
     async def ws_endpoint(ws: WebSocket) -> None:
+        if not ws_authorized(ws):
+            await ws.close(code=1008)
+            return
         await _manager.connect(ws)
         try:
             while True:

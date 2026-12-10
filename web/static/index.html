@@ -147,7 +147,7 @@
 
   function connect() {
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    const ws = new WebSocket(`${proto}://${location.host}/ws`);
+    const ws = new WebSocket(`${proto}://${location.host}/ws${TOKEN ? '?token=' + encodeURIComponent(TOKEN) : ''}`);
     ws.binaryType = 'blob';
 
     ws.onopen  = () => { if (!cameraActive) dot.classList.add('on'); };

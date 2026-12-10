@@ -1,4 +1,6 @@
 import argparse
+import sys
+import threading
 
 from alerts.audio_alarm import AudioAlarm
 from alerts.logger import Logger
@@ -10,6 +12,11 @@ from camera.base import CameraSource
 from camera.video_file import VideoFileAdapter
 from config import Config
 from pipeline import run
+
+
+def _ack_on_enter(alarm: AudioAlarm) -> None:
+    while sys.stdin.readline():
+        alarm.acknowledge()
 
 
 def main() -> None:
@@ -45,7 +52,10 @@ def main() -> None:
 
     tracker = LightTracker(config)
     logger = Logger()
-    alarm = AudioAlarm()
+    cli_ack = not args.web and sys.stdin.isatty()
+    alarm = AudioAlarm(hint="ALARM - press Enter to acknowledge" if cli_ack else None)
+    if cli_ack:
+        threading.Thread(target=_ack_on_enter, args=(alarm,), daemon=True).start()
 
     if args.web:
         from web.server import run_web

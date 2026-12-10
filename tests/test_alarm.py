@@ -35,3 +35,11 @@ def test_repeats_until_acknowledged_without_overlap(monkeypatch):
     count = len(plays)
     time.sleep(0.05)
     assert len(plays) == count
+
+
+def test_hint_printed_when_alarm_starts(monkeypatch, capsys):
+    monkeypatch.setattr(audio_alarm, "sd", None)
+    alarm = AudioAlarm(repeat_interval=0.01, hint="press Enter")
+    alarm.alert(Light())
+    alarm.acknowledge()
+    assert "press Enter" in capsys.readouterr().out

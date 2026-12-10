@@ -21,7 +21,8 @@ _FREQ = {
 
 
 class AudioAlarm:
-    def __init__(self, volume: float = 0.7, repeat_interval: float = _REPEAT_INTERVAL):
+    def __init__(self, volume: float = 0.7, repeat_interval: float = _REPEAT_INTERVAL, hint: str | None = None):
+        self._hint = hint
         self._volume = volume
         self._repeat_interval = repeat_interval
         self._lock = threading.Lock()
@@ -39,6 +40,8 @@ class AudioAlarm:
             if self._thread is not None and self._thread.is_alive():
                 return
             self._ack.clear()
+            if self._hint:
+                print(self._hint)
             self._thread = threading.Thread(target=self._run, args=(freq,), daemon=True)
             self._thread.start()
 

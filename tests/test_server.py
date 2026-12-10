@@ -2,6 +2,7 @@ import cv2
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from alerts.logger import Logger
 from alerts.tracker import LightTracker
@@ -83,3 +84,13 @@ def test_alarm_ack(tmp_path):
         assert client.post("/api/alarm/ack").status_code == 200
         assert alarm.acked == 1
         assert client.get("/api/status").json()["alarm_active"] is False
+
+
+def test_ws_requires_token(tmp_path):
+    with make_client(tmp_path, token="s3cret") as client:
+        with pytest.raises(WebSocketDisconnect) as exc:
+            with client.websocket_connect("/ws?token=wrong"):
+                pass
+        assert exc.value.code == 1008
+        with client.websocket_connect("/ws?token=s3cret"):
+            pass
