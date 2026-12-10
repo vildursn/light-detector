@@ -1,11 +1,11 @@
 import time
-from dataclasses import dataclass
-from typing import List, Optional
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional
 
 from analysis.base import Detection
 
 
-@dataclass
+@dataclass(eq=False)
 class TrackedLight:
     color: str
     bearing: float
@@ -13,6 +13,7 @@ class TrackedLight:
     last_seen: float
     alert_sent: bool = False
     last_alert: float = 0.0
+    votes: Dict[str, int] = field(default_factory=dict)
 
 
 class LightTracker:
@@ -20,22 +21,26 @@ class LightTracker:
         self._config = config
         self._lights: List[TrackedLight] = []
 
-    def update(self, detections: List[Detection]) -> List[TrackedLight]:
+    def update(self, detections: List[Detection], timestamp: Optional[float] = None) -> List[TrackedLight]:
         """Update tracker with detections from one frame. Returns newly confirmed lights."""
-        now = time.time()
+        now = time.time() if timestamp is None else timestamp
 
+        matched: List[TrackedLight] = []
         for det in detections:
-            match = self._find_match(det)
-            if match is not None:
-                match.last_seen = now
-                match.bearing = det.bearing
-            else:
-                self._lights.append(TrackedLight(
-                    color=det.color,
-                    bearing=det.bearing,
-                    first_seen=now,
-                    last_seen=now,
-                ))
+            match = self._find_match(det, matched)
+            if match is None:
+                if det.color == "unknown":
+                    continue
+                match = TrackedLight(color=det.color, bearing=det.bearing, first_seen=now, last_seen=now)
+                self._lights.append(match)
+            elif now - match.last_seen > self._config.miss_tolerance_seconds and not match.alert_sent:
+                match.first_seen = now
+            matched.append(match)
+            match.last_seen = now
+            match.bearing = det.bearing
+            if det.color != "unknown":
+                match.votes[det.color] = match.votes.get(det.color, 0) + 1
+                match.color = max(match.votes, key=lambda c: match.votes[c])
 
         self._lights = [
             light for light in self._lights
@@ -55,9 +60,10 @@ class LightTracker:
 
         return confirmed
 
-    def _find_match(self, detection: Detection) -> Optional[TrackedLight]:
+    def _find_match(self, detection: Detection, taken: List[TrackedLight]) -> Optional[TrackedLight]:
         tol = self._config.track_bearing_tolerance
-        for light in self._lights:
-            if light.color == detection.color and abs(light.bearing - detection.bearing) <= tol:
-                return light
-        return None
+        candidates = [
+            light for light in self._lights
+            if light not in taken and abs(light.bearing - detection.bearing) <= tol
+        ]
+        return min(candidates, key=lambda light: abs(light.bearing - detection.bearing), default=None)

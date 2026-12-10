@@ -86,14 +86,12 @@ def test_unseen_light_within_gone_window_is_kept(tracker, clock):
     assert len(tracker._lights) == 1
 
 
-@pytest.mark.xfail(reason="colour flicker splits one physical light into several tracks", strict=True)
 def test_colour_flicker_keeps_single_track(tracker):
     for color in ["red", "unknown", "red", "white"]:
         tracker.update([det(10, color)])
     assert len(tracker._lights) == 1
 
 
-@pytest.mark.xfail(reason="match is first within tolerance, not nearest", strict=True)
 def test_detection_matches_nearest_track(tracker):
     tracker.update([det(10), det(16)])
     tracker.update([det(15)])
@@ -102,10 +100,54 @@ def test_detection_matches_nearest_track(tracker):
     assert near.bearing == 10
 
 
-@pytest.mark.xfail(reason="tracker uses wall-clock time.time(); timestamps should come from the frame", strict=True)
 def test_time_comes_from_frame_not_wall_clock(monkeypatch):
     def forbidden():
         raise AssertionError("wall clock used")
 
     monkeypatch.setattr(tracker_module.time, "time", forbidden)
-    LightTracker(Config()).update([det(10)])
+    LightTracker(Config()).update([det(10)], 5.0)
+
+
+def test_single_frame_dropout_does_not_reset_confirmation(tracker, clock):
+    tracker.update([det(10)])
+    clock.now += 1
+    tracker.update([])
+    clock.now += 1
+    assert len(tracker.update([det(10)])) == 1
+
+
+def test_long_gap_restarts_confirmation(tracker, clock):
+    tracker.update([det(10)])
+    clock.now += 3
+    assert tracker.update([det(10)]) == []
+    clock.now += 1
+    assert tracker.update([det(10)]) == []
+    clock.now += Config().confirm_after_seconds
+    assert len(tracker.update([det(10)])) == 1
+
+
+def test_two_simultaneous_lights_not_merged(tracker):
+    tracker.update([det(10, "red"), det(13, "red")])
+    tracker.update([det(10, "red"), det(13, "red")])
+    assert sorted(t.bearing for t in tracker._lights) == [10, 13]
+
+
+def test_track_colour_is_majority_vote(tracker):
+    for color in ["red", "white", "red", "white", "red"]:
+        tracker.update([det(10, color)])
+    assert tracker._lights[0].color == "red"
+
+
+def test_unknown_alone_creates_no_track(tracker, clock):
+    tracker.update([det(10, "unknown")])
+    clock.now += 10
+    assert tracker.update([det(10, "unknown")]) == []
+    assert tracker._lights == []
+
+
+def test_unknown_keeps_existing_track_alive(tracker, clock):
+    tracker.update([det(10, "red")])
+    clock.now += 1
+    tracker.update([det(10, "unknown")])
+    clock.now += 1
+    assert [t.color for t in tracker.update([det(10, "unknown")])] == ["red"]

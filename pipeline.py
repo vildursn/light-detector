@@ -39,7 +39,7 @@ def run(
                 detections = [d for d in detections if d.confidence >= min_confidence]
 
             if tracker is not None:
-                confirmed = tracker.update(detections)
+                confirmed = tracker.update(detections, frame.timestamp)
                 for light in confirmed:
                     logger.log_event(light)
                     if on_alert is not None:
