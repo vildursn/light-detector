@@ -18,6 +18,7 @@ def run(
     pause_event: Optional[Event] = None,
     step_forward_event: Optional[Event] = None,
     step_back_event: Optional[Event] = None,
+    config=None,
 ) -> None:
     try:
         for frame in source.frames():
@@ -35,8 +36,9 @@ def run(
 
             detections = analyzer.analyze(frame.image)
 
-            if min_confidence > 0:
-                detections = [d for d in detections if d.confidence >= min_confidence]
+            threshold = config.min_confidence if config is not None else min_confidence
+            if threshold > 0:
+                detections = [d for d in detections if d.confidence >= threshold]
 
             if tracker is not None:
                 confirmed = tracker.update(detections, frame.timestamp)

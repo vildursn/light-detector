@@ -15,6 +15,7 @@ from fastapi.requests import Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.concurrency import run_in_threadpool
 
+from config import apply_config, config_schema
 from render import annotate
 
 _loop: asyncio.AbstractEventLoop | None = None
@@ -115,7 +116,7 @@ def _on_alert(light) -> None:
 def create_app(
     proxy, opencv_analyzer, yolo_analyzer, logger, tracker=None, min_confidence: float = 0.0,
     is_live: bool = False, alarm=None, token: str | None = None, max_body_bytes: int = MAX_BODY_BYTES,
-    pipeline_thread=None,
+    pipeline_thread=None, config=None,
 ) -> FastAPI:
     global _is_live
     _is_live = is_live
@@ -201,6 +202,32 @@ def create_app(
             return JSONResponse({"error": "unknown type"}, status_code=400)
         return JSONResponse({"analyzer": choice})
 
+    def _settings() -> dict:
+        return {
+            "options": config_schema(config),
+            "mqtt": {"enabled": config.mqtt_enabled, "host": config.mqtt_host, "port": config.mqtt_port,
+                     "topic_prefix": config.mqtt_topic_prefix, "off_delay_seconds": config.mqtt_off_delay_seconds},
+        }
+
+    if config is not None:
+        @app.get("/api/config", dependencies=auth)
+        def get_config() -> JSONResponse:
+            return JSONResponse(_settings())
+
+        @app.post("/api/config", dependencies=auth)
+        async def set_config(request: Request) -> JSONResponse:
+            try:
+                body = await request.json()
+            except ValueError:
+                body = None
+            if not isinstance(body, dict):
+                return JSONResponse({"error": "expected a JSON object of option values"}, status_code=400)
+            try:
+                apply_config(config, body)
+            except ValueError as e:
+                return JSONResponse({"error": str(e)}, status_code=400)
+            return JSONResponse(_settings())
+
     @app.websocket("/ws")
     async def ws_endpoint(ws: WebSocket) -> None:
         if not ws_authorized(ws):
@@ -226,8 +253,9 @@ def create_app(
             return {"error": "invalid image"}, 400
 
         detections = proxy.analyze(image)
-        if min_confidence > 0:
-            detections = [d for d in detections if d.confidence >= min_confidence]
+        threshold = config.min_confidence if config is not None else min_confidence
+        if threshold > 0:
+            detections = [d for d in detections if d.confidence >= threshold]
 
         confirmed_alerts = []
         if tracker is not None:
@@ -276,7 +304,7 @@ def run_web(
     source, proxy, opencv_analyzer, yolo_analyzer, logger, tracker=None, min_confidence: float = 0.0,
     is_live: bool = False, port: int = 8000, alarm=None,
     ssl_certfile: str | None = None, ssl_keyfile: str | None = None,
-    host: str = "127.0.0.1", token: str | None = None,
+    host: str = "127.0.0.1", token: str | None = None, config=None,
 ) -> None:
     token = token or os.environ.get(TOKEN_ENV)
     locked_tracker = _LockedTracker(tracker) if tracker is not None else None
@@ -293,12 +321,13 @@ def run_web(
             on_alert=_on_alert_combined if tracker else None,
             tracker=locked_tracker,
             min_confidence=min_confidence,
+            config=config,
             pause_event=None if is_live else _pause_event,
             step_forward_event=None if is_live else _step_forward_event,
             step_back_event=None if is_live else _step_back_event)
 
     app = create_app(proxy, opencv_analyzer, yolo_analyzer, logger, tracker=locked_tracker,
                      min_confidence=min_confidence, is_live=is_live, alarm=alarm, token=token,
-                     pipeline_thread=pipeline_thread)
+                     pipeline_thread=pipeline_thread, config=config)
     uvicorn.run(app, host=host, port=port, log_level="warning",
                 ssl_certfile=ssl_certfile, ssl_keyfile=ssl_keyfile)

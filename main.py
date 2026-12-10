@@ -91,7 +91,7 @@ def main() -> None:
                 tracker=tracker, min_confidence=config.min_confidence,
                 is_live=args.webcam, port=args.port, alarm=alarm,
                 ssl_certfile=args.ssl_cert, ssl_keyfile=args.ssl_key,
-                host=args.host, token=args.token)
+                host=args.host, token=args.token, config=config)
     else:
         print(f"Source: {source_name}  analyzer={proxy.name()}  min_conf={config.min_confidence}")
         run(source, proxy, logger, tracker=tracker, min_confidence=config.min_confidence, on_alert=alarm.alert)

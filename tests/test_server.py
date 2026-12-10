@@ -30,10 +30,12 @@ def jpeg(image) -> bytes:
     return cv2.imencode(".jpg", image)[1].tobytes()
 
 
-def make_client(tmp_path, token=None, max_body_bytes=5_000_000, alarm=None):
-    analyzer = OpenCVAnalyzer(Config())
+def make_client(tmp_path, token=None, max_body_bytes=5_000_000, alarm=None, config=None):
+    config = config or Config()
+    analyzer = OpenCVAnalyzer(config)
     app = create_app(AnalyzerProxy(analyzer), analyzer, None, Logger(str(tmp_path / "d.db")),
-                     tracker=LightTracker(Config()), alarm=alarm, token=token, max_body_bytes=max_body_bytes)
+                     tracker=LightTracker(config), alarm=alarm, token=token, max_body_bytes=max_body_bytes,
+                     config=config)
     return TestClient(app)
 
 
@@ -59,6 +61,8 @@ def test_analyze_size_cap(tmp_path):
     ("post", "/api/playback"),
     ("post", "/api/analyzer"),
     ("post", "/api/alarm/ack"),
+    ("get", "/api/config"),
+    ("post", "/api/config"),
 ])
 def test_token_required(tmp_path, method, path):
     with make_client(tmp_path, token="s3cret") as client:
@@ -122,3 +126,73 @@ def test_run_web_pipeline_updates_real_tracker(tmp_path, monkeypatch):
     captured["pipeline_thread"]()
     assert len(alerts) == 1
     assert len(tracker._lights) == 1
+
+
+def test_get_config_lists_options_with_metadata(tmp_path):
+    with make_client(tmp_path) as client:
+        body = client.get("/api/config").json()
+    options = {o["key"]: o for o in body["options"]}
+    fov = options["camera_fov"]
+    assert (fov["group"], fov["type"], fov["unit"]) == ("Detection", "float", "deg")
+    assert (fov["default"], fov["value"]) == (90.0, 90.0)
+    assert fov["min"] < fov["max"] and fov["label"] and fov["help"]
+    assert options["cluster_suppression"]["type"] == "bool"
+    assert {"analyzer", "mqtt_password", "mqtt_host"}.isdisjoint(options)
+    assert body["mqtt"]["enabled"] is False and "password" not in str(body["mqtt"]).lower()
+
+
+def test_post_config_applies_live_to_tracker_and_analyzer(tmp_path):
+    config = Config()
+    with make_client(tmp_path, config=config) as client:
+        res = client.post("/api/config", json={"track_bearing_tolerance": 1.5, "cluster_suppression": True,
+                                               "min_circularity": 0.5})
+        assert res.status_code == 200
+        assert {o["key"]: o["value"] for o in res.json()["options"]}["track_bearing_tolerance"] == 1.5
+    assert (config.track_bearing_tolerance, config.cluster_suppression, config.min_circularity) == (1.5, True, 0.5)
+
+
+@pytest.mark.parametrize(("tolerance", "second_alerts"), [(7.0, 0), (0.1, 1)])
+def test_post_config_changes_tracker_behaviour(tmp_path, tolerance, second_alerts):
+    with make_client(tmp_path) as client:
+        client.post("/api/config", json={"track_bearing_tolerance": tolerance, "confirm_after_seconds": 0})
+        first = client.post("/api/analyze", content=jpeg(make_frame(RED, center=(320, 240)))).json()
+        second = client.post("/api/analyze", content=jpeg(make_frame(RED, center=(330, 240)))).json()
+    assert len(first["alerts"]) == 1
+    assert len(second["alerts"]) == second_alerts
+
+
+def test_post_config_min_confidence_filters_detections(tmp_path):
+    with make_client(tmp_path) as client:
+        client.post("/api/config", json={"min_confidence": 1.0})
+        res = client.post("/api/analyze", content=jpeg(make_frame(RED, radius=3)))
+    assert res.json()["detections"] == []
+
+
+@pytest.mark.parametrize("body", [
+    {"nope": 1},
+    {"camera_fov": "wide"},
+    {"camera_fov": 0},
+    {"camera_fov": 1e9},
+    {"min_blob_area": 2.5},
+    {"cluster_suppression": 1},
+    {"mqtt_host": "evil"},
+    {"analyzer": "yolo"},
+    [1, 2],
+])
+def test_post_config_rejects_invalid_and_changes_nothing(tmp_path, body):
+    config = Config()
+    with make_client(tmp_path, config=config) as client:
+        res = client.post("/api/config", json=body if isinstance(body, list) else {"min_confidence": 0.5, **body})
+    assert res.status_code == 400
+    assert config == Config()
+
+
+def test_post_config_rejects_bad_json(tmp_path):
+    with make_client(tmp_path) as client:
+        assert client.post("/api/config", content=b"{", headers={"content-type": "application/json"}).status_code == 400
+
+
+def test_post_config_token_accepted(tmp_path):
+    with make_client(tmp_path, token="s3cret") as client:
+        res = client.post("/api/config", json={"camera_fov": 70}, headers={"Authorization": "Bearer s3cret"})
+    assert res.status_code == 200
