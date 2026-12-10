@@ -151,3 +151,40 @@ def test_unknown_keeps_existing_track_alive(tracker, clock):
     tracker.update([det(10, "unknown")])
     clock.now += 1
     assert [t.color for t in tracker.update([det(10, "unknown")])] == ["red"]
+
+
+def run_frames(tracker, clock, frames, seconds=3.0, fps=10):
+    for _ in range(int(seconds * fps)):
+        tracker.update(frames)
+        clock.now += 1 / fps
+    return tracker._lights
+
+
+@pytest.mark.parametrize("spacing", [0.4, 1.0, 2.0, 3.0])
+def test_red_green_white_of_one_vessel_stay_separate(tracker, clock, spacing):
+    lights = run_frames(tracker, clock, [det(10 - spacing, "red"), det(10, "white"), det(10 + spacing, "green")])
+    assert sorted(light.color for light in lights) == ["green", "red", "white"]
+
+
+def test_masthead_at_same_bearing_as_sidelight_is_separate(tracker, clock):
+    lights = run_frames(tracker, clock, [det(10, "green"), det(10, "white")])
+    assert sorted(light.color for light in lights) == ["green", "white"]
+
+
+def test_masthead_keeps_own_track_when_sidelight_drops_out(tracker, clock):
+    run_frames(tracker, clock, [det(10, "red"), det(10.5, "white")])
+    lights = run_frames(tracker, clock, [det(10.5, "white")], seconds=0.5)
+    assert sorted(light.color for light in lights) == ["red", "white"]
+
+
+def test_colour_noise_on_one_light_is_one_track(tracker, clock):
+    for color in ["red", "red", "white", "red", "green", "red", "red"]:
+        tracker.update([det(10, color)])
+        clock.now += 0.1
+    assert [light.color for light in tracker._lights] == ["red"]
+
+
+def test_clashing_colour_beyond_min_separation_is_new_track(tracker, clock):
+    tracker.update([det(10, "red")])
+    tracker.update([det(10.5, "green")])
+    assert len(tracker._lights) == 2
