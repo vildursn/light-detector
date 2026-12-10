@@ -106,6 +106,7 @@ def _on_alert(light) -> None:
         "ts": datetime.now().isoformat(timespec="seconds"),
         "bearing": round(light.bearing, 1),
         "color": light.color,
+        "flash": light.flash,
         "confidence": 1.0,
     })
     asyncio.run_coroutine_threadsafe(_manager.broadcast_text(msg), _loop)
@@ -235,7 +236,9 @@ def create_app(
                 if alarm is not None:
                     alarm.alert(light)
                 ts = datetime.now().isoformat(timespec="seconds")
-                confirmed_alerts.append({"ts": ts, "bearing": round(light.bearing, 1), "color": light.color})
+                confirmed_alerts.append({
+                    "ts": ts, "bearing": round(light.bearing, 1), "color": light.color, "flash": light.flash,
+                })
 
         return {
             "detections": [

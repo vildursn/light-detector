@@ -39,7 +39,10 @@ class Logger:
                 (ts, light.bearing, light.color, 1.0),
             )
             self._conn.commit()
-        print(f"[{ts}] CONFIRMED  bearing={light.bearing:+.1f}°  color={light.color}")
+        extra = ""
+        if light.flash != "unknown":
+            extra = f"  flash={light.flash}" + (f" period={light.flash_period:.1f}s" if light.flash_period else "")
+        print(f"[{ts}] CONFIRMED  bearing={light.bearing:+.1f}°  color={light.color}{extra}")
 
     def close(self) -> None:
         with self._lock:
