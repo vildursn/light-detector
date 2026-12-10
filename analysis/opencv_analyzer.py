@@ -55,7 +55,8 @@ class OpenCVAnalyzer:
             cx = x + w // 2
             bearing = (cx / width - 0.5) * self._config.camera_fov + self._config.heading_offset
 
-            roi = image[y:y + h, x:x + w]
+            pad = max(w, h)
+            roi = image[max(0, y - pad):y + h + pad, max(0, x - pad):x + w + pad]
             color = classify_color(roi)
             confidence = min(area / 200.0, 1.0)
 

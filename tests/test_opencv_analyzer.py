@@ -1,3 +1,4 @@
+import cv2
 import numpy as np
 import pytest
 
@@ -42,3 +43,10 @@ def test_one_pixel_radius_light_is_missed(analyzer):
 def test_non_navigation_colours_are_unknown(analyzer, bgr):
     detections = analyzer.analyze(make_frame(bgr))
     assert [d.color for d in detections] == ["unknown"]
+
+
+@pytest.mark.parametrize(("halo", "expected"), [(RED, "red"), (GREEN, "green")])
+def test_overexposed_core_with_coloured_halo_keeps_halo_colour(analyzer, halo, expected):
+    frame = make_frame(halo, radius=7)
+    cv2.circle(frame, (320, 240), 5, WHITE, -1)
+    assert [d.color for d in analyzer.analyze(frame)] == [expected]
