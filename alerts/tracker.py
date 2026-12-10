@@ -38,8 +38,8 @@ class LightTracker:
                 ))
 
         self._lights = [
-            l for l in self._lights
-            if now - l.last_seen < self._config.light_gone_after_seconds
+            light for light in self._lights
+            if now - light.last_seen < self._config.light_gone_after_seconds
         ]
 
         confirmed = []

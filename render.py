@@ -1,8 +1,6 @@
 import cv2
 import numpy as np
 
-from analysis.base import Detection
-
 _COLOR_MAP = {
     "red": (0, 0, 255),
     "green": (0, 220, 0),

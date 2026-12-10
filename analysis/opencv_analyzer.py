@@ -19,7 +19,7 @@ class OpenCVAnalyzer:
         threshold = self._compute_threshold(image)
 
         b, g, r = cv2.split(image)
-        thresh = np.zeros((height, width), dtype=np.uint8)
+        thresh: np.ndarray = np.zeros((height, width), dtype=np.uint8)
         for ch in (b, g, r):
             blurred = cv2.GaussianBlur(ch, (3, 3), 0)
             _, t = cv2.threshold(blurred, threshold, 255, cv2.THRESH_BINARY)
@@ -82,7 +82,7 @@ class OpenCVAnalyzer:
 
         # keep only large blown-out blobs (glare), discard small ones (light cores)
         n, labels, stats, _ = cv2.connectedComponentsWithStats(blown, connectivity=8)
-        glare = np.zeros((h, w), dtype=np.uint8)
+        glare: np.ndarray = np.zeros((h, w), dtype=np.uint8)
         for i in range(1, n):
             if stats[i, cv2.CC_STAT_AREA] >= self._config.glare_min_area:
                 glare[labels == i] = 255
