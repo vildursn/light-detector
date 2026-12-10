@@ -248,3 +248,46 @@ def test_camera_sway_does_not_release_cluster(clock):
         confirmed += tracker.update([det(d.bearing + offset, "white") for d in shore()])
         clock.now += 0.2
     assert confirmed == []
+
+
+def test_light_returning_after_long_gap_keeps_track_and_single_confirm(tracker, clock):
+    confirmed = []
+    for lit_for, dark_for in [(3.0, 8.0), (3.0, 8.0), (3.0, 0.0)]:
+        for _ in range(int(lit_for * 10)):
+            confirmed += tracker.update([det(10, "white")])
+            clock.now += 0.1
+        for _ in range(int(dark_for * 10)):
+            tracker.update([])
+            clock.now += 0.1
+    assert len(confirmed) == 1
+    assert {light.id for light in confirmed} == {1}
+    assert len(tracker._lights) == 1
+
+
+def test_light_not_revived_after_revive_window(clock):
+    tracker = LightTracker(Config(light_revive_seconds=10.0))
+    tracker.update([det(10)])
+    clock.now += 20
+    tracker.update([])
+    clock.now += 20
+    tracker.update([det(10)])
+    assert [light.id for light in tracker._lights] == [2]
+
+
+def test_revived_light_is_reported(tracker, clock):
+    tracker.update([det(10)])
+    clock.now += 8
+    tracker.update([])
+    assert len(tracker.gone) == 1
+    clock.now += 2
+    tracker.update([det(10)])
+    assert [light.id for light in tracker.revived] == [1]
+
+
+def test_revival_does_not_cross_colours(tracker, clock):
+    tracker.update([det(10, "red")])
+    clock.now += 8
+    tracker.update([])
+    clock.now += 2
+    tracker.update([det(12, "green")])
+    assert [light.color for light in tracker._lights] == ["green"]

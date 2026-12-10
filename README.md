@@ -143,7 +143,7 @@ Tracked lights chained together with gaps of at most `cluster_max_gap` degrees f
 
 ### Flash character
 
-Each tracked light's on/off history is classified IALA E-110 style as `Fl` (dark longer than lit), `Iso` (equal), `Oc` (lit longer than dark) or `F` (continuously lit), and shown in the log and web UI. It needs `flash_min_cycles` (3) complete cycles, otherwise it is `unknown`. Informational only: it never affects alerts. Lights dark for longer than `light_gone_after_seconds` are dropped as tracks, so raise that for slow flashers.
+Each tracked light's on/off history is classified IALA E-110 style as `Fl` (dark longer than lit), `Iso` (equal), `Oc` (lit longer than dark) or `F` (continuously lit), and shown in the log and web UI. It needs `flash_min_cycles` (3) complete cycles, otherwise it is `unknown`. Group flashes `Fl(n)` (n flashes, then a gap at least `flash_group_gap_ratio` times longer than the gaps within a group) are reported as `Fl` with `flash_group = n` and the full group period; they need `flash_min_cycles` complete groups. A light that shrinks for at least `flash_fade_seconds` before vanishing (fog, haze) is treated as fading, not flashing, so it stays `F`; a real flash with a slower decay than that is misread the same way. Informational only: it never affects alerts. Lights dark for longer than `light_gone_after_seconds` are dropped as tracks, so raise that for slow flashers. A gone light that reappears within `light_revive_seconds` (30, 0 = off) at a compatible bearing and colour is the same track: it keeps its history and does not confirm again, but a different light appearing at the same spot inside that window is merged into it.
 
 ### MQTT
 

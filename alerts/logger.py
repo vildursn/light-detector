@@ -41,7 +41,9 @@ class Logger:
             self._conn.commit()
         extra = ""
         if light.flash != "unknown":
-            extra = f"  flash={light.flash}" + (f" period={light.flash_period:.1f}s" if light.flash_period else "")
+            group = f"({light.flash_group})" if light.flash_group > 1 else ""
+            period = f" period={light.flash_period:.1f}s" if light.flash_period else ""
+            extra = f"  flash={light.flash}{group}{period}"
         print(f"[{ts}] CONFIRMED  bearing={light.bearing:+.1f}°  color={light.color}{extra}")
 
     def close(self) -> None:

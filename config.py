@@ -21,6 +21,7 @@ class Config:
     track_min_separation: float = 0.3       # degrees: a colour-clashing detection closer than this is the same light
     confirm_after_seconds: float = 2.0      # seconds: must be seen this long before triggering an alert
     light_gone_after_seconds: float = 5.0   # seconds: not seen for this long → considered gone
+    light_revive_seconds: float = 30.0      # seconds: a gone light that reappears within this keeps its track (0 = off)
     miss_tolerance_seconds: float = 2.0     # seconds: gaps shorter than this do not restart confirmation
     alert_cooldown_seconds: float = 60.0    # seconds: min time between re-alerts for the same persistent light
 
@@ -36,6 +37,8 @@ class Config:
     flash_min_gap_seconds: float = 0.2      # seconds: dark gaps shorter than this are dropouts, not flashes
     flash_fixed_after_seconds: float = 10.0  # seconds continuously lit before calling it fixed
     flash_iso_tolerance: float = 0.2        # lit/dark ratio within 1 +/- this is Iso
+    flash_fade_seconds: float = 0.5         # shrinking this long before vanishing = fade, not a flash
+    flash_group_gap_ratio: float = 2.0      # Fl(n): gap between groups vs gaps within a group
     flash_max_period_cv: float = 0.25       # period std/mean above this is too irregular to classify
 
     # MQTT output (needs the `mqtt` extra)
