@@ -86,9 +86,9 @@ class _LockedTracker:
         self._tracker = tracker
         self._lock = threading.Lock()
 
-    def update(self, detections):
+    def update(self, detections, timestamp=None):
         with self._lock:
-            return self._tracker.update(detections)
+            return self._tracker.update(detections, timestamp)
 
 
 def _on_frame(image, detections) -> None:

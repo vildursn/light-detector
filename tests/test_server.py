@@ -94,3 +94,31 @@ def test_ws_requires_token(tmp_path):
         assert exc.value.code == 1008
         with client.websocket_connect("/ws?token=s3cret"):
             pass
+
+
+def test_run_web_pipeline_updates_real_tracker(tmp_path, monkeypatch):
+    import web.server as server
+    from camera.base import Frame
+
+    class Source:
+        released = False
+
+        def frames(self):
+            for i in range(30):
+                yield Frame(make_frame(RED), i * 0.1)
+
+        def release(self):
+            self.released = True
+
+    captured = {}
+    monkeypatch.setattr(server, "create_app", lambda *a, **kw: captured.update(kw))
+    monkeypatch.setattr(server.uvicorn, "run", lambda *a, **kw: None)
+    monkeypatch.setattr(server, "_loop", None)
+    analyzer = OpenCVAnalyzer(Config())
+    alerts = []
+    tracker = LightTracker(Config())
+    server.run_web(Source(), AnalyzerProxy(analyzer), analyzer, None, Logger(str(tmp_path / "d.db")),
+                   tracker=tracker, alarm=type("A", (), {"alert": lambda self, light: alerts.append(light)})())
+    captured["pipeline_thread"]()
+    assert len(alerts) == 1
+    assert len(tracker._lights) == 1
